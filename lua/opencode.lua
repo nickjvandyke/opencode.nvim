@@ -18,15 +18,19 @@ end
 ---
 ---@param default? string Text to pre-fill the input with.
 function M.ask(default)
+  local context = require("opencode.context").new()
   require("opencode.server.discovery")
     .get()
     :next(function(server)
-      local context = require("opencode.context").new(server)
+      context.server = server
       return require("opencode.ui.ask").ask(default, context):next(function(input)
         return require("opencode.api.prompt").prompt(input, context)
       end)
     end)
-    :catch(on_error)
+    :catch(function(err)
+      context:resume()
+      on_error(err)
+    end)
 end
 
 ---Select from all opencode.nvim functionality.
@@ -35,13 +39,17 @@ end
 ---
 ---@param opts? opencode.select.Opts Override configured options for this call.
 function M.select(opts)
+  local context = require("opencode.context").new()
   require("opencode.server.discovery")
     .get()
     :next(function(server)
-      local context = require("opencode.context").new(server)
+      context.server = server
       return require("opencode.ui.select").select(context, opts)
     end)
-    :catch(on_error)
+    :catch(function(err)
+      context:resume()
+      on_error(err)
+    end)
 end
 
 M.statusline = require("opencode.events.status").statusline
@@ -54,13 +62,17 @@ M.statusline = require("opencode.events.status").statusline
 ---
 ---@param prompt string
 function M.prompt(prompt)
+  local context = require("opencode.context").new()
   require("opencode.server.discovery")
     .get()
     :next(function(server)
-      local context = require("opencode.context").new(server)
+      context.server = server
       return require("opencode.api.prompt").prompt(prompt, context)
     end)
-    :catch(on_error)
+    :catch(function(err)
+      context:resume()
+      on_error(err)
+    end)
 end
 
 ---Run a registered OpenCode [command](https://opencode.ai/v2/docs/commands/).
@@ -88,18 +100,22 @@ function M.operator(prompt)
       start_pos, end_pos = end_pos, start_pos
     end
 
+    local context = require("opencode.context").new(nil, {
+      from = { start_pos[1], start_pos[2] },
+      to = { end_pos[1], end_pos[2] },
+      kind = kind,
+    })
+
     require("opencode.server.discovery")
       .get()
       :next(function(server)
-        local context = require("opencode.context").new(server, {
-          from = { start_pos[1], start_pos[2] },
-          to = { end_pos[1], end_pos[2] },
-          kind = kind,
-        })
-
+        context.server = server
         return require("opencode.api.prompt").prompt(prompt, context)
       end)
-      :catch(on_error)
+      :catch(function(err)
+        context:resume()
+        on_error(err)
+      end)
   end
 
   vim.o.operatorfunc = "v:lua.opencode_prompt_operator"
