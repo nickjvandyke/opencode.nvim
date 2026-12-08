@@ -88,14 +88,16 @@ end
 ---@type opencode.context.Context?
 Context.current = nil
 
----@param server opencode.server.Server
+---@param server? opencode.server.Server
 ---@param range? opencode.context.Range The range of the operator or visual selection. Defaults to current visual selection, if any.
 function Context.new(server, range)
   local self = setmetatable({}, Context)
   self.win = vim.api.nvim_get_current_win()
   self.buf = vim.api.nvim_win_get_buf(self.win)
   self.cursor = vim.api.nvim_win_get_cursor(self.win)
-  self.server = server
+  if server then
+    self.server = server
+  end
   self.range = range or selection(self.buf)
 
   Context.current = self
@@ -108,12 +110,17 @@ function Context.new(server, range)
 end
 
 function Context:clear()
-  vim.api.nvim_buf_clear_namespace(self.buf, NS_ID, 0, -1)
+  if vim.api.nvim_buf_is_valid(self.buf) then
+    vim.api.nvim_buf_clear_namespace(self.buf, NS_ID, 0, -1)
+  end
 end
 
 function Context:resume()
   self:clear()
-  if self.range ~= nil then
+  if self.range ~= nil and not vim.fn.mode():match("[vV\22]") then
+    if vim.api.nvim_win_is_valid(self.win) then
+      vim.api.nvim_set_current_win(self.win)
+    end
     vim.cmd("normal! gv")
   end
 end
