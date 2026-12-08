@@ -95,7 +95,9 @@ function Context.new(server, range)
   self.win = vim.api.nvim_get_current_win()
   self.buf = vim.api.nvim_win_get_buf(self.win)
   self.cursor = vim.api.nvim_win_get_cursor(self.win)
-  self.server = server
+  if server then
+    self.server = server
+  end
   self.range = range or selection(self.buf)
 
   Context.current = self
