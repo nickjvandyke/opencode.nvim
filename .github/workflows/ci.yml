@@ -45,6 +45,9 @@ jobs:
           tar -xzf /opt/lls.tar.gz -C /opt/lls
           echo "/opt/lls/bin" >> $GITHUB_PATH
 
+      - name: Install mini.test
+        run: git clone --depth 1 https://github.com/nvim-mini/mini.test deps/mini.test
+
       - name: Clone snacks.nvim
         run: git clone --depth=1 https://github.com/folke/snacks.nvim /opt/snacks.nvim
 
@@ -54,3 +57,23 @@ jobs:
       - name: Run Lua LS diagnostics
         run: |
           lua-language-server --configpath .luarc.ci.json --check=.
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Neovim
+        run: |
+          curl -L https://github.com/neovim/neovim/releases/download/v0.12.2/nvim-linux-x86_64.tar.gz -o /opt/nvim.tar.gz
+          mkdir /opt/nvim
+          tar xzf /opt/nvim.tar.gz -C /opt/nvim
+          mv /opt/nvim/nvim-linux-x86_64/* /opt/nvim
+          echo "/opt/nvim/bin" >> $GITHUB_PATH
+
+      - name: Install mini.test
+        run: git clone --depth 1 https://github.com/nvim-mini/mini.test deps/mini.test
+
+      - name: Run tests
+        run: nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "luafile scripts/run_tests.lua"

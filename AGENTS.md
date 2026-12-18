@@ -35,17 +35,20 @@ stylua --check .
 
 # Format in place
 stylua .
+
+# Tests
+nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "luafile scripts/run_tests.lua"
 ```
 
 ## CI
 
-- **`.github/workflows/ci.yml`**: two jobs on push/PR to main — `format` runs `stylua --check .`, `lua-ls` runs LuaLS diagnostics
+- **`.github/workflows/ci.yml`**: three jobs on push/PR to main — `stylua` runs `stylua --check .`, `lua-ls` runs LuaLS diagnostics, `tests` runs the headless `mini.test` suite
 - **`.github/workflows/release-please.yml`**: automated releases via release-please (non-fork, main branch only)
 
 ## Testing
 
-- No test framework — no tests directory, no test runner config
-- Manual verification: `:checkhealth opencode`
+- Tests use `mini.test` from `deps/mini.test` (gitignored; `scripts/minimal_init.lua` clones it on first run). Test files live in `tests/test_*.lua`. Run tests from the repository root with `nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "luafile scripts/run_tests.lua"`.
+- Pure-logic tests run in-process; any spec that stubs modules or touches editor state uses `MiniTest.new_child_neovim()`. Live TUI/daemon behavior is manual via `:checkhealth opencode`
 
 ## Formatting (StyLua)
 
@@ -61,6 +64,7 @@ stylua .
 ## Architecture notes
 
 - **Async**: custom Promise implementation in `lua/opencode/promise/init.lua` (fork of `promise.nvim`)
+- **Mentions** (`lua/opencode/mention.lua`): `mention(path)` sends `1..line_count` from the file on disk; `mention(path, from, to)` validates a readable file and positive integer bounds, swaps reversed bounds, and clamps bounds past EOF to the disk line count. Malformed paths and ranges fail fast. No current-buffer or loaded-buffer resolution; sends directly when a TUI client is connected and fails immediately with the cause when none is connected. No send queue or delay.
 - **Server discovery flow** (`lua/opencode/server/discovery/init.lua`): connected server → configured URL → OpenCode background service registrations (`service.json` or `service-<channel>.json`, URL + password; each tried newest first) → auto-start + poll (5s timeout)
 - **OpenCode v2 API** (`lua/opencode/server/init.lua`): the HTTP API lives under `/api/*` and requires HTTP basic auth. The password comes from the service registration or `opts.server.password`. Requests carry `x-opencode-directory: <nvim cwd>`; the daemon is shared across projects, so `/api/session` is scoped with a `directory` query. Prompts and commands target the most recently updated root session for Neovim's directory (`Server:resolve_session()`), resolved per call and never cached. OpenCode v2 has no TUI-driving or prompt-append API.
 - **Discovery vs connection**: server.connect (default true) controls whether the discovered server is automatically subscribed to via SSE. When false, the server is found but not connected.
@@ -69,7 +73,7 @@ stylua .
 - **Edit review**: opens diff in new tab via `:diffpatch`, keymaps `da`/`dr` to accept/reject, `dp`/`do` for per-hunk
 - **Ask completion**: in-process LSP server (`lua/opencode/ui/ask/cmp.lua`) providing context placeholder + agent completions
 - **Integration policy**: code that bridges another tool _to_ opencode.nvim (e.g. picker send, terminal toggle) belongs in README examples. Code that enhances opencode.nvim's own UI (ask/select with snacks input/picker) stays in the plugin.
-- **Operator**: `operator()` sets `operatorfunc`, uses `g@` for range + dot-repeat support
+- **Operator**: `operator()` reads the current buffer path and `[`/`]` marks, skips non-file buffers, calls `mention(path, from, to)`, sets `operatorfunc`, and uses `g@` for range + dot-repeat support (`go{motion}`, `goo`).
 
 ## Project vision
 

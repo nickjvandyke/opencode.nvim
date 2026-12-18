@@ -43,10 +43,10 @@ vim.g.opencode_opts = {
 }
 
 -- Recommended/example keymaps
-vim.keymap.set({ "n", "x" }, "<C-a>",   function() require("opencode").ask("@this: ") end,                    { desc = "Ask OpenCode…" })
-vim.keymap.set({ "n", "x" }, "<C-x>",   function() require("opencode").select() end,                          { desc = "Select OpenCode…" })
-vim.keymap.set({ "n", "x" }, "go",      function() return require("opencode").operator("@this") end,         { desc = "Send range to OpenCode", expr = true })
-vim.keymap.set({ "n" },      "goo",     function() return require("opencode").operator("@this") .. "_" end,  { desc = "Send line to OpenCode", expr = true })
+vim.keymap.set({ "n", "x" }, "<C-a>", function() require("opencode").ask("@this: ") end,           { desc = "Ask OpenCode…" })
+vim.keymap.set({ "n", "x" }, "<C-x>", function() require("opencode").select() end,                 { desc = "Select OpenCode…" })
+vim.keymap.set({ "n", "x" }, "go",    function() return require("opencode").operator() end,        { desc = "Mention motion to opencode", expr = true })
+vim.keymap.set("n",          "goo",   function() return require("opencode").operator() .. '_' end, { desc = "Mention line to opencode", expr = true })
 ```
 
 <details>
@@ -65,10 +65,10 @@ vim.keymap.set({ "n" },      "goo",     function() return require("opencode").op
     }
 
     -- Recommended/example keymaps
-    vim.keymap.set({ "n", "x" }, "<C-a>",   function() require("opencode").ask("@this: ") end,                    { desc = "Ask OpenCode…" })
-    vim.keymap.set({ "n", "x" }, "<C-x>",   function() require("opencode").select() end,                          { desc = "Select OpenCode…" })
-    vim.keymap.set({ "n", "x" }, "go",      function() return require("opencode").operator("@this") end,         { desc = "Send range to OpenCode", expr = true })
-    vim.keymap.set({ "n" },      "goo",     function() return require("opencode").operator("@this") .. "_" end,  { desc = "Send line to OpenCode", expr = true })
+    vim.keymap.set({ "n", "x" }, "<C-a>", function() require("opencode").ask("@this: ") end,           { desc = "Ask OpenCode…" })
+    vim.keymap.set({ "n", "x" }, "<C-x>", function() require("opencode").select() end,                 { desc = "Select OpenCode…" })
+    vim.keymap.set({ "n", "x" }, "go",    function() return require("opencode").operator() end,        { desc = "Mention motion to opencode", expr = true })
+    vim.keymap.set("n",          "goo",   function() return require("opencode").operator() .. '_' end, { desc = "Mention line to opencode", expr = true })
   end,
 }
 ```
@@ -291,9 +291,22 @@ Targets the most recently updated session for Neovim's directory.
 Injects configured contexts.
 Trailing "..." opens in `ask()`.
 
+### Mention — `require("opencode").mention(...)`
+
+```lua
+require("opencode").mention(path)           -- whole file
+require("opencode").mention(path, from, to) -- explicit line range
+```
+
+The file must exist on disk; line counts come from the file, not modified buffers. `mention(path)` sends `1..#lines`. Explicit ranges require positive integer bounds: reversed bounds swap, and bounds past EOF clamp to the last line. Malformed paths or ranges fail immediately with a notification. Use `operator()` for the current selection or cursor line.
+
+The IDE protocol requires a line range, so a whole-file mention renders as `@path#1-N` in the prompt.
+
+Sends an `at_mentioned` notification to the connected OpenCode TUI prompt. A TUI must be connected; otherwise the mention fails immediately and notifies with the cause.
+
 ### Operator — `require("opencode").operator()`
 
-Wraps Prompt as an operator, supporting ranges and dot-repeat.
+Mentions the lines covered by an operator motion or visual range, supporting dot-repeat (`go{motion}`, `goo`).
 
 ### Command — `require("opencode").command()`
 

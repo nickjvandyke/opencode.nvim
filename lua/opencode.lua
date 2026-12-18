@@ -54,6 +54,21 @@ end
 
 M.statusline = require("opencode.events.status").statusline
 
+---Mention a whole file or an explicit line range.
+---
+---```lua
+---require("opencode").mention("lua/opencode.lua")
+---require("opencode").mention("lua/opencode.lua", 10, 20)
+---```
+---
+---@param path string File path with a backing file.
+---@param from? integer Start line (1-based). Omit with `to` for the whole file.
+---@param to? integer End line (1-based, inclusive). Omit with `from` for the whole file.
+---@return opencode.Mention? mention Mention payload, or nil on failure; notifies.
+function M.mention(path, from, to)
+  return require("opencode.mention").mention(path, from, to)
+end
+
 ---Prompt OpenCode.
 ---
 ---Targets the most recently updated session for Neovim's directory.
@@ -89,36 +104,31 @@ function M.command(command, text)
     :catch(on_error)
 end
 
----Wraps `prompt` as an operator, supporting ranges and dot-repeat.
+---Mention the lines covered by an operator motion or visual range.
 ---
----@param prompt string
-function M.operator(prompt)
-  _G.opencode_prompt_operator = function(kind) ---@param kind "char" | "line" | "block"
-    local start_pos = vim.api.nvim_buf_get_mark(0, "[")
-    local end_pos = vim.api.nvim_buf_get_mark(0, "]")
-    if start_pos[1] > end_pos[1] or (start_pos[1] == end_pos[1] and start_pos[2] > end_pos[2]) then
-      start_pos, end_pos = end_pos, start_pos
+---```lua
+---vim.keymap.set({ "n", "x" }, "go", require("opencode").operator, { expr = true })
+---vim.keymap.set("n", "goo", function()
+---  return require("opencode").operator() .. "_"
+---end, { expr = true })
+---```
+---
+---Returns `"g@"` for an expression mapping; supports dot-repeat.
+---@return string
+function M.operator()
+  _G.opencode_mention_operator = function(_kind) ---@param _kind "char" | "line" | "block"
+    local buf = vim.api.nvim_get_current_buf()
+    local path = vim.api.nvim_buf_get_name(buf)
+    if path == "" or vim.bo[buf].buftype ~= "" then
+      vim.notify("Current buffer is not a file.", vim.log.levels.ERROR, { title = "opencode" })
+      return
     end
-
-    local context = require("opencode.context").new(nil, {
-      from = { start_pos[1], start_pos[2] },
-      to = { end_pos[1], end_pos[2] },
-      kind = kind,
-    })
-
-    require("opencode.server.discovery")
-      .get()
-      :next(function(server)
-        context.server = server
-        return require("opencode.api.prompt").prompt(prompt, context)
-      end)
-      :catch(function(err)
-        context:resume()
-        on_error(err)
-      end)
+    local from = vim.api.nvim_buf_get_mark(buf, "[")[1]
+    local to = vim.api.nvim_buf_get_mark(buf, "]")[1]
+    require("opencode.mention").mention(path, from, to)
   end
 
-  vim.o.operatorfunc = "v:lua.opencode_prompt_operator"
+  vim.o.operatorfunc = "v:lua.opencode_mention_operator"
   return "g@"
 end
 
