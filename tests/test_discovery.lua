@@ -51,12 +51,6 @@ local T = MiniTest.new_set({
           return path
         end
 
-        function disc.set_server_opts(url, password)
-          local config = require("opencode.config")
-          config.opts.server.url = url
-          config.opts.server.password = password
-        end
-
         function disc.settle(promise)
           local result = { settled = false }
           promise:next(function(value)
@@ -214,93 +208,10 @@ T["equal seconds sort by nanosecond mtime"] = function()
   })
 end
 
-T["configured returns nil when no url is configured"] = function()
-  local result = child.lua_get([=[(function()
-    disc.set_server_opts(nil, nil)
-    local value = require("opencode.server.discovery").configured()
-    return { is_nil = value == nil }
-  end)()]=])
-  eq(result.is_nil, true)
-end
-
-T["configured rejects a non-string url"] = function()
-  local result = child.lua_get([=[(function()
-    disc.set_server_opts(123, nil)
-    local settled = disc.settle(require("opencode.server.discovery").configured())
-    return { has_value = settled.value ~= nil, error = settled.error }
-  end)()]=])
-  eq(result.has_value, false)
-  eq(result.error, "Configured OpenCode server URL must be a string")
-end
-
-T["configured connects to the configured url with its password"] = function()
-  local result = child.lua_get([=[(function()
-    local Promise = require("opencode.promise")
-    disc.set_server_opts("http://127.0.0.1:4096", "secret")
-    local calls = {}
-    local connected = { url = "http://127.0.0.1:4096" }
-    package.loaded["opencode.server"] = {
-      new = function(url, credentials)
-        table.insert(calls, { url = url, password = credentials.password })
-        return Promise.resolve(connected)
-      end,
-    }
-    local settled = disc.settle(require("opencode.server.discovery").configured())
-    return {
-      has_error = settled.error ~= nil,
-      error = settled.error,
-      identity = settled.value == connected,
-      calls = calls,
-    }
-  end)()]=])
-  eq(result.has_error, false)
-  eq(result.error, nil)
-  eq(result.identity, true)
-  eq(result.calls, { { url = "http://127.0.0.1:4096", password = "secret" } })
-end
-
-T["configured wraps connection failure without falling back"] = function()
-  local result = child.lua_get([=[(function()
-    local Promise = require("opencode.promise")
-    disc.set_server_opts("http://127.0.0.1:4096", "secret")
-    package.loaded["opencode.server"] = {
-      new = function()
-        return Promise.reject("connection refused")
-      end,
-    }
-    local settled = disc.settle(require("opencode.server.discovery").configured())
-    return { has_value = settled.value ~= nil, error = settled.error }
-  end)()]=])
-  eq(result.has_value, false)
-  eq(result.error, "Failed to connect to configured OpenCode server URL: http://127.0.0.1:4096: connection refused")
-end
-
-T["find uses configured url and does not fall back to registrations"] = function()
-  local result = child.lua_get([=[(function()
-    local Promise = require("opencode.promise")
-    local dir = disc.state_dir()
-    disc.write(dir, "service.json", { url = "http://registered" }, 1000)
-    disc.set_server_opts("http://configured", "pw")
-    local calls = {}
-    package.loaded["opencode.server"] = {
-      new = function(url, credentials)
-        table.insert(calls, { url = url, password = credentials.password })
-        return Promise.reject("down")
-      end,
-    }
-    local settled = disc.settle(require("opencode.server.discovery").find())
-    return { has_value = settled.value ~= nil, error = settled.error, calls = calls }
-  end)()]=])
-  eq(result.has_value, false)
-  eq(result.error, "Failed to connect to configured OpenCode server URL: http://configured: down")
-  eq(result.calls, { { url = "http://configured", password = "pw" } })
-end
-
-T["find rejects when no configured server or registrations exist"] = function()
+T["find rejects when no registrations exist"] = function()
   local result = child.lua_get([=[(function()
     local Promise = require("opencode.promise")
     disc.state_dir()
-    disc.set_server_opts(nil, nil)
     local calls = {}
     package.loaded["opencode.server"] = {
       new = function(url)
@@ -322,12 +233,11 @@ T["find tries registrations newest first and falls back on failure"] = function(
     local dir = disc.state_dir()
     disc.write(dir, "service-old.json", { url = "http://older", password = "old-pass" }, 1000)
     disc.write(dir, "service-new.json", { url = "http://newest", password = "new-pass" }, 2000)
-    disc.set_server_opts(nil, nil)
     local attempts = {}
     local chosen = { url = "http://older" }
     package.loaded["opencode.server"] = {
-      new = function(url, credentials)
-        table.insert(attempts, { url = url, password = credentials.password })
+      new = function(url, password)
+        table.insert(attempts, { url = url, password = password })
         if url == "http://newest" then
           return Promise.reject("stale")
         end
@@ -357,12 +267,11 @@ T["find uses the first registration when it connects"] = function()
     local dir = disc.state_dir()
     disc.write(dir, "service-old.json", { url = "http://older", password = "old-pass" }, 1000)
     disc.write(dir, "service-new.json", { url = "http://newest", password = "new-pass" }, 2000)
-    disc.set_server_opts(nil, nil)
     local attempts = {}
     local chosen = { url = "http://newest" }
     package.loaded["opencode.server"] = {
-      new = function(url, credentials)
-        table.insert(attempts, { url = url, password = credentials.password })
+      new = function(url, password)
+        table.insert(attempts, { url = url, password = password })
         return Promise.resolve(chosen)
       end,
     }
@@ -386,7 +295,6 @@ T["find reports the last registration error when all attempts fail"] = function(
     local dir = disc.state_dir()
     disc.write(dir, "service-old.json", { url = "http://older" }, 1000)
     disc.write(dir, "service-new.json", { url = "http://newest" }, 2000)
-    disc.set_server_opts(nil, nil)
     local attempts = {}
     package.loaded["opencode.server"] = {
       new = function(url)

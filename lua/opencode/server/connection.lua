@@ -108,7 +108,7 @@ local function handle_stream_loss(stream, reason)
     state = "disconnected"
   end
   if was_connected then
-    require("opencode.events.status").reset()
+    require("opencode.status").reset()
   end
   if active then
     schedule_retry()
@@ -166,6 +166,20 @@ local function in_scope(response)
   return require("opencode.editor").owns_directory(directory)
 end
 
+---Dispatch an SSE payload as an `OpencodeEvent:<type>` User autocmd.
+---@param response opencode.server.Event
+---@param srv opencode.server.Server
+local function emit(response, srv)
+  vim.api.nvim_exec_autocmds("User", {
+    pattern = "OpencodeEvent:" .. response.type,
+    data = {
+      event = response,
+      -- Can't pass metatable through here, so listeners need to reconstruct the server object if they want to use its methods
+      url = srv.url,
+    },
+  })
+end
+
 ---Subscribe to a server's SSE stream and dispatch autocmds for received events.
 ---@param srv opencode.server.Server
 ---@return Promise<opencode.server.Server> resolves on the `server.connected` event.
@@ -213,7 +227,7 @@ local function open_stream(srv)
         end
 
         if in_scope(response) then
-          require("opencode.events").emit(response, srv)
+          emit(response, srv)
         end
       end,
       -- Server disappeared ungracefully, e.g. process killed, network error, etc.
@@ -333,7 +347,7 @@ local function teardown(reason)
     close_stream(stream, reason)
   end
   if stream or srv then
-    require("opencode.events.status").reset()
+    require("opencode.status").reset()
   end
 end
 

@@ -100,10 +100,6 @@ end
 ---Explain why a mention cannot be delivered immediately.
 ---@return string
 local function no_tui_message()
-  local server_opts = (require("opencode.config").opts or {}).server or {}
-  if server_opts.url ~= nil then
-    return "Attach a TUI with `opencode --server " .. tostring(server_opts.url) .. "`."
-  end
   local registrations = require("opencode.server.discovery").registrations()
   if #registrations == 0 then
     return "OpenCode is not running. Start `opencode` in this directory."

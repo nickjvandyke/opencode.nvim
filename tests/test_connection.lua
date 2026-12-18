@@ -121,7 +121,7 @@ end
 T["stream loss while connected clears current and resets status"] = function()
   local result = child.lua_get([=[(function()
     local connection, server = conn.with_fake_server()
-    local status = require("opencode.events.status")
+    local status = require("opencode.status")
     conn.connect(connection, server)
     local current_before = connection.current() == server
     status.url = server.url
@@ -250,7 +250,7 @@ end
 T["attach restarts a connected stream"] = function()
   local result = child.lua_get([=[(function()
     local connection, server = conn.with_fake_server()
-    local status = require("opencode.events.status")
+    local status = require("opencode.status")
     conn.connect(connection, server)
     local first = server.last_stream
     status.url = server.url
@@ -637,7 +637,7 @@ end
 T["disconnect while connected clears current and resets status"] = function()
   local result = child.lua_get([=[(function()
     local connection, server = conn.with_fake_server()
-    local status = require("opencode.events.status")
+    local status = require("opencode.status")
     conn.connect(connection, server)
     status.url = server.url
     connection.disconnect()

@@ -255,30 +255,6 @@ T["editor state"]["errors immediately when no TUI is connected"] = function()
   assert(result.notes[1].msg ~= "")
 end
 
-T["editor state"]["mention instructs to attach a TUI when a server url is configured"] = function()
-  local path = temp_file({ "one", "two", "three" })
-  local result = child.lua_get(
-    [=[(function(path)
-    local notes = {}
-    vim.notify = function(msg, level)
-      table.insert(notes, { msg = msg, level = level })
-    end
-    require("opencode.config").opts.server.url = "http://127.0.0.1:4096"
-    local editor = require("opencode.editor")
-    editor.has_client = function()
-      return false
-    end
-    local value = require("opencode").mention(path)
-    return { result_is_nil = value == nil, notes = notes }
-  end)(...)]=],
-    { path }
-  )
-  eq(result.result_is_nil, true)
-  eq(#result.notes, 1)
-  eq(result.notes[1].level, vim.log.levels.ERROR)
-  eq(result.notes[1].msg, "Attach a TUI with `opencode --server http://127.0.0.1:4096`.")
-end
-
 T["editor state"]["mention reports when a registration exists but no TUI is connected yet"] = function()
   local path = temp_file({ "one", "two", "three" })
   local result = child.lua_get(
@@ -287,7 +263,6 @@ T["editor state"]["mention reports when a registration exists but no TUI is conn
     vim.notify = function(msg, level)
       table.insert(notes, { msg = msg, level = level })
     end
-    require("opencode.config").opts.server.url = nil
     package.loaded["opencode.server.discovery"] = {
       registrations = function()
         return { { url = "http://127.0.0.1:4096" } }

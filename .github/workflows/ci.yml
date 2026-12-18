@@ -48,12 +48,6 @@ jobs:
       - name: Install mini.test
         run: git clone --depth 1 https://github.com/nvim-mini/mini.test deps/mini.test
 
-      - name: Clone snacks.nvim
-        run: git clone --depth=1 https://github.com/folke/snacks.nvim /opt/snacks.nvim
-
-      - name: Clone blink.cmp
-        run: git clone --depth=1 https://github.com/Saghen/blink.cmp /opt/blink.cmp
-
       - name: Run Lua LS diagnostics
         run: |
           lua-language-server --configpath .luarc.ci.json --check=.

@@ -20,9 +20,9 @@ function M.check()
   vim.health.info("`vim.g.opencode_opts`: " .. vim.inspect(vim.g.opencode_opts))
   local opts = require("opencode.config").opts
 
-  if opts.events.reload.enabled and not vim.o.autoread then
+  if opts.reload.enabled and not vim.o.autoread then
     vim.health.warn(
-      "`vim.g.opencode_opts.events.reload.enabled = true` but `vim.o.autoread = false`: files edited by `opencode` can't be automatically reloaded in buffers.",
+      "`vim.g.opencode_opts.reload.enabled = true` but `vim.o.autoread = false`: files edited by `opencode` can't be automatically reloaded in buffers.",
       "Set `vim.o.autoread = true`."
     )
   end
@@ -86,23 +86,17 @@ function M.check()
 
   vim.health.start("opencode.nvim [server]")
 
-  if opts and opts.server and opts.server.url ~= nil then
-    vim.health.info("Configured OpenCode server URL: `" .. tostring(opts.server.url) .. "`.")
+  local registration = require("opencode.server.discovery").registrations()[1]
+  if registration then
+    vim.health.ok(
+      "OpenCode background service "
+        .. (registration.version and ("(v" .. registration.version .. ") ") or "")
+        .. "registered at `"
+        .. registration.url
+        .. "`."
+    )
   else
-    local registration = require("opencode.server.discovery").registrations()[1]
-    if registration then
-      vim.health.ok(
-        "OpenCode background service "
-          .. (registration.version and ("(v" .. registration.version .. ") ") or "")
-          .. "registered at `"
-          .. registration.url
-          .. "`."
-      )
-    else
-      vim.health.info(
-        "No OpenCode background service registered yet. Run `opencode` to start it, or set `vim.g.opencode_opts.server.url`."
-      )
-    end
+    vim.health.info("No OpenCode background service registered yet. Run `opencode` to start it.")
   end
 
   local connection = require("opencode.server.connection").info()

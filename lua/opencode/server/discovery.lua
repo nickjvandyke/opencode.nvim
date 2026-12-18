@@ -66,45 +66,17 @@ function M.registrations()
   return registrations
 end
 
----Attempt to connect to the OpenCode server at `vim.g.opencode_opts.server.url`.
----The URL is authoritative and string-only; a failed attempt does not fall back.
----
----@return Promise<opencode.server.Server>?
-function M.configured()
-  local server_opts = require("opencode.config").opts.server
-  local url = server_opts and server_opts.url
-  if url == nil then
-    return nil
-  end
-  if type(url) ~= "string" then
-    return require("opencode.promise").reject("Configured OpenCode server URL must be a string")
-  end
-
-  return require("opencode.server").new(url, { password = server_opts.password }):catch(function(err)
-    return require("opencode.promise").reject(
-      "Failed to connect to configured OpenCode server URL: " .. url .. ": " .. tostring(err)
-    )
-  end)
-end
-
----Attach-only discovery. Tries, in order:
----
----1. The configured URL in `require("opencode.config").opts.server.url` (authoritative).
----2. The background services registered in OpenCode's state directory (`service.json` or `service-<channel>.json`), newest first.
+---Attach-only discovery of OpenCode background services registered in its state directory (`service.json` or `service-<channel>.json`), newest first.
 ---
 ---@return Promise<opencode.server.Server>
 function M.find()
   local Promise = require("opencode.promise")
-  local configured = M.configured()
-  if configured then
-    return configured
-  end
 
   -- Try each registration in turn; a newer one may be left behind by an exited server
   local registrations = M.registrations()
   local function try(i)
     local registration = registrations[i]
-    return require("opencode.server").new(registration.url, { password = registration.password }):catch(function(err)
+    return require("opencode.server").new(registration.url, registration.password):catch(function(err)
       if registrations[i + 1] then
         return try(i + 1)
       end
@@ -116,11 +88,6 @@ function M.find()
   end
 
   return Promise.reject("No OpenCode server found")
-end
-
----Legacy alias for attach-only discovery. Prefer `find()`.
-function M.get()
-  return M.find()
 end
 
 return M
