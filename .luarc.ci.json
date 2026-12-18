@@ -9,9 +9,7 @@
   },
   "workspace": {
     "library": [
-      "/opt/nvim/share/nvim/runtime/lua",
-      "/opt/snacks.nvim/lua",
-      "/opt/blink.cmp/lua"
+      "/opt/nvim/share/nvim/runtime/lua"
     ]
   }
 }

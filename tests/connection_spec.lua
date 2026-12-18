@@ -92,7 +92,7 @@ return {
     "stream loss while connected clears current and resets status",
     function()
       with_fake_server(function(connection, server)
-        local status = require("opencode.events.status")
+        local status = require("opencode.status")
         connect(connection, server)
         assert(connection.current() == server)
         status.url = server.url
@@ -218,7 +218,7 @@ return {
     "attach restarts a connected stream",
     function()
       with_fake_server(function(connection, server)
-        local status = require("opencode.events.status")
+        local status = require("opencode.status")
         connect(connection, server)
         local first = server.last_stream
         status.url = server.url

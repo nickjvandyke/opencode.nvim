@@ -1,6 +1,6 @@
 # opencode.nvim
 
-Neovim plugin that integrates with [OpenCode](https://opencode.ai/) to keep you in the flow that you already know.
+Neovim plugin that bridges Neovim and [OpenCode](https://opencode.ai/) with standard editor primitives.
 
 https://github.com/user-attachments/assets/e85e021c-fa8f-466e-830c-c667b28f611e
 
@@ -14,14 +14,11 @@ For me, the best tools are the ones that "just work." opencode.nvim is designed 
 
 ## ✨ Features
 
-- Connect to a running OpenCode server
-- Inject editor context (cursor, selection, buffer, etc.)
-- Input prompts with completions and highlights
-- Select from built-in and custom prompts
-- Execute OpenCode commands
-- Accept/reject and reload OpenCode edits
-- Handle OpenCode events as autocmds
-- Simple, sensible, Vim-y defaults and interfaces
+- Mention exact file and line ranges in the connected OpenCode TUI prompt
+- Use standard Neovim operators and visual selections (`go{motion}`, `goo`)
+- Attach to OpenCode's SSE stream and reload edited buffers automatically
+- Forward OpenCode events as Neovim autocmds
+- Show connection and session status in the statusline
 
 ## 📦 Setup
 
@@ -43,10 +40,8 @@ vim.g.opencode_opts = {
 }
 
 -- Recommended/example keymaps
-vim.keymap.set({ "n", "x" }, "<C-a>", function() require("opencode").ask("@this: ") end,           { desc = "Ask OpenCode…" })
-vim.keymap.set({ "n", "x" }, "<C-x>", function() require("opencode").select() end,                 { desc = "Select OpenCode…" })
-vim.keymap.set({ "n", "x" }, "go",    function() return require("opencode").operator() end,        { desc = "Mention motion to opencode", expr = true })
-vim.keymap.set("n",          "goo",   function() return require("opencode").operator() .. '_' end, { desc = "Mention line to opencode", expr = true })
+vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,         { desc = "Mention motion to OpenCode", expr = true })
+vim.keymap.set("n",          "goo", function() return require("opencode").operator() .. "_" end,  { desc = "Mention line to OpenCode", expr = true })
 ```
 
 <details>
@@ -65,10 +60,8 @@ vim.keymap.set("n",          "goo",   function() return require("opencode").oper
     }
 
     -- Recommended/example keymaps
-    vim.keymap.set({ "n", "x" }, "<C-a>", function() require("opencode").ask("@this: ") end,           { desc = "Ask OpenCode…" })
-    vim.keymap.set({ "n", "x" }, "<C-x>", function() require("opencode").select() end,                 { desc = "Select OpenCode…" })
-    vim.keymap.set({ "n", "x" }, "go",    function() return require("opencode").operator() end,        { desc = "Mention motion to opencode", expr = true })
-    vim.keymap.set("n",          "goo",   function() return require("opencode").operator() .. '_' end, { desc = "Mention line to opencode", expr = true })
+    vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,         { desc = "Mention motion to OpenCode", expr = true })
+    vim.keymap.set("n",          "goo", function() return require("opencode").operator() .. "_" end,  { desc = "Mention line to OpenCode", expr = true })
   end,
 }
 ```
@@ -91,50 +84,6 @@ programs.nixvim = {
 ### Integrations
 
 The below examples are specific, but generalize to other plugins.
-
-<details>
-<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/input.md">snacks.input</a> (Ask)</summary>
-
-```lua
-require("snacks").setup({
-  input = {
-    enabled = true, -- Enhances Ask
-  },
-})
-```
-
-</details>
-
-<details>
-<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/picker.md">snacks.picker</a> (Select)</summary>
-
-```lua
-require("snacks").setup({
-  picker = {
-    enabled = true, -- Enhances Select
-    win = {
-      input = {
-        keys = {
-          ["<a-o>"] = { "opencode_send", mode = { "n", "i" } },
-        },
-      },
-    },
-    actions = {
-      opencode_send = function(picker) ---@param picker snacks.Picker
-        local items = vim.tbl_map(function(item) ---@param item snacks.picker.Item
-          return item.file
-            and require("opencode").format({ path = item.file, from = item.pos, to = item.end_pos })
-            or item.text
-        end, picker:selected({ fallback = true }))
-
-        require("opencode").prompt(table.concat(items, ", ") .. " ")
-      end,
-    },
-  },
-})
-```
-
-</details>
 
 <details>
 <summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (TUI)</summary>
@@ -169,28 +118,6 @@ vim.api.nvim_create_autocmd('User', {
 </details>
 
 <details>
-<summary><a href="https://github.com/saghen/blink.cmp">blink.cmp</a> (Completion)</summary>
-
-```lua
--- Configure blink.cmp to show completions in Ask from opencode.nvim's in-process LSP.
--- Only applicable when using snacks.input.
-require("blink.cmp").setup({
-  sources = {
-    -- Either enable LSP (and optionally buffer) source globally
-    default = { 'lsp', 'buffer' },
-    -- Or only for Ask
-    per_filetype = {
-      opencode_ask = { 'lsp', 'buffer' },
-    },
-    -- Display buffer completions (if included above) when no LSP completions are available
-    providers = { lsp = { fallbacks = {} } },
-  },
-})
-```
-
-</details>
-
-<details>
 <summary><a href="https://github.com/nvim-lualine/lualine.nvim">lualine.nvim</a> (Statusline)</summary>
 
 ```lua
@@ -213,39 +140,7 @@ require("lualine").setup({
 
 ## ⚙️ Configuration
 
-opencode.nvim provides a rich and reliable default experience — see all available options and their defaults [here](./lua/opencode/config.lua).
-
-### Contexts
-
-opencode.nvim replaces placeholders in prompts with the corresponding context:
-
-| Placeholder    | Context                                                                      |
-| -------------- | ---------------------------------------------------------------------------- |
-| `@this`        | Range or selection if any, else cursor position                              |
-| `@buffer`      | Current buffer                                                               |
-| `@buffers`     | Open buffers                                                                 |
-| `@diagnostics` | Diagnostics within the range or selection if any, else in the current buffer |
-| `@marks`       | Global marks                                                                 |
-| `@quickfix`    | Quickfix list                                                                |
-| `@visible`     | Visible text                                                                 |
-
-> [!TIP]
-> OpenCode reads referenced files from disk — save your changes!
-
-### Prompts
-
-Select prompts to review, explain, and improve your code:
-
-| Name          | Prompt                                           |
-| ------------- | ------------------------------------------------ |
-| `diagnostics` | Explain `@diagnostics`                           |
-| `document`    | Add comments documenting `@this`                 |
-| `explain`     | Explain `@this` and its context                  |
-| `fix`         | Fix `@diagnostics`                               |
-| `implement`   | Implement `@this`                                |
-| `optimize`    | Optimize `@this` for performance and readability |
-| `review`      | Review `@this` for correctness and readability   |
-| `test`        | Add tests for `@this`                            |
+opencode.nvim provides a reliable default experience — see all available options and their defaults [here](./lua/opencode/config.lua).
 
 ### Server
 
@@ -254,30 +149,6 @@ Run `opencode` and opencode.nvim discovers its background daemon automatically. 
 The editor WebSocket server starts on plugin load and binds `CLAUDE_CODE_SSE_PORT`, then `OPENCODE_EDITOR_SSE_PORT`, else a random localhost port. SSE attaches when a TUI sends `initialize`, disconnects when the last TUI WebSocket client disconnects, and retries once per second for up to 10 attempts after connection loss.
 
 ## 🚀 Usage
-
-### Ask — `require("opencode").ask()`
-
-Input a prompt for OpenCode.
-
-- Passes the text to Prompt.
-- Press `<Up>` to browse recent asks.
-- Highlights and completes contexts.
-  - Press `<Tab>` to trigger built-in completion.
-  - Provided by in-process LSP when using [snacks.input](https://github.com/folke/snacks.nvim/blob/main/docs/input.md).
-
-### Select — `require("opencode").select()`
-
-Select from all opencode.nvim functionality.
-
-Highlights and previews items when using [snacks.picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md).
-
-### Prompt — `require("opencode").prompt()`
-
-Prompt OpenCode.
-
-Targets the most recently updated session for Neovim's directory.
-Injects configured contexts.
-Trailing "..." opens in `ask()`.
 
 ### Mention — `require("opencode").mention(...)`
 
@@ -295,12 +166,6 @@ Sends an `at_mentioned` notification to the connected OpenCode TUI prompt. A TUI
 ### Operator — `require("opencode").operator()`
 
 Mentions the lines covered by an operator motion or visual range, supporting dot-repeat (`go{motion}`, `goo`).
-
-### Command — `require("opencode").command()`
-
-Run a registered OpenCode [command](https://opencode.ai/v2/docs/commands/).
-
-Targets the most recently updated session for Neovim's directory.
 
 ## 👀 Events
 
@@ -331,21 +196,4 @@ vim.api.nvim_create_autocmd("User", {
 
 ### Edits
 
-When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. `vim.o.autoread = true` is set automatically to enable this unless you've explicitly configured it.
-
-### Permissions
-
-When the connected OpenCode requests a permission, opencode.nvim asks you to approve or deny it.
-
-#### Edits
-
-When the connected Opencode requests an edit, opencode.nvim opens the target file in a new tab and uses Neovim's `:diffpatch` to display the proposed changes side-by-side. See `:h 'diffopt'` for customization.
-
-| Keymap  | Function                                                                      |
-| ------- | ----------------------------------------------------------------------------- |
-| `da`    | Accept the entire edit request                                                |
-| `dr`    | Reject the entire edit request                                                |
-| `]c/[c` | Next/prev change                                                              |
-| `dp`    | Natively accept _only_ the hunk under the cursor, and reject the edit request |
-| `do`    | Natively reject _only_ the hunk under the cursor, and reject the edit request |
-| `q`     | Close the diff                                                                |
+When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. `vim.o.autoread = true` is set automatically to enable this unless you've explicitly configured it. Disable reloading with `reload.enabled = false`.

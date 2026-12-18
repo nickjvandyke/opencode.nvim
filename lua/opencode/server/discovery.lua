@@ -71,8 +71,8 @@ end
 ---
 ---@return Promise<opencode.server.Server>?
 function M.configured()
-  local server_opts = require("opencode.config").opts.server
-  local url = server_opts and server_opts.url
+  local server_opts = require("opencode.config").opts.server or {}
+  local url = server_opts.url
   if url == nil then
     return nil
   end
@@ -116,11 +116,6 @@ function M.find()
   end
 
   return Promise.reject("No OpenCode server found")
-end
-
----Legacy alias for attach-only discovery. Prefer `find()`.
-function M.get()
-  return M.find()
 end
 
 return M

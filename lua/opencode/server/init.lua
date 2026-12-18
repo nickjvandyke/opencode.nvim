@@ -13,21 +13,8 @@
 ---@field url string
 ---@field password? string
 ---@field version string
----@field subscription_job_id? integer
----@field heartbeat_timer? uv.uv_timer_t
----@field on_lost? fun(reason: string)
----@field on_heartbeat? fun()
----@field _manual_disconnect boolean
----@field _lost boolean
 local Server = {}
 Server.__index = Server
-
----@class opencode.server.Session
----@field id string
----@field title string
----@field agent? string
----@field location? { directory: string }
----@field time { created: integer, updated: integer, idle?: integer, viewed?: integer, archived?: integer }
 
 ---@class opencode.server.PermissionRequest
 ---@field id string
@@ -71,24 +58,12 @@ function Server.new(url, credentials)
   local config = require("opencode.config").opts.server or {}
   local creds = credentials or {}
   self.password = creds.password or config.password
-  self.heartbeat_timer = vim.uv.new_timer()
-  self._manual_disconnect = false
-  self._lost = false
 
   local Promise = require("opencode.promise")
-  return self
-    :get_info()
-    :next(function(info)
-      self.version = info.version
-      return Promise.resolve(self)
-    end)
-    :catch(function(err)
-      if self.heartbeat_timer then
-        self.heartbeat_timer:close()
-        self.heartbeat_timer = nil
-      end
-      return Promise.reject(err)
-    end)
+  return self:get_info():next(function(info)
+    self.version = info.version
+    return Promise.resolve(self)
+  end)
 end
 
 ---@param path string
@@ -251,78 +226,6 @@ end
 ---@return Promise<{ version: string }>
 function Server:get_info()
   return self:request("/api/info", "GET")
-end
-
----Root sessions for Neovim's directory, newest first.
----
----@return Promise<opencode.server.Session[]>
-function Server:get_sessions()
-  local Promise = require("opencode.promise")
-  -- The `directory` query scopes sessions to Neovim's project. The
-  -- `x-opencode-directory` header alone does not scope this endpoint in v2.0.x.
-  -- `parentID=null` restricts to root sessions (not subagents).
-  local path = "/api/session?directory=" .. vim.uri_encode(vim.fn.getcwd()) .. "&order=desc&parentID=null"
-  return self:request(path, "GET"):next(function(response)
-    return Promise.resolve(response and response.data or {})
-  end)
-end
-
----Resolve the session to target for this Neovim instance: the most recently
----updated root session for the current directory.
----
----Resolved on every call; never cached. See the README for the documented ordering.
----
----@return Promise<opencode.server.Session>
-function Server:resolve_session()
-  local Promise = require("opencode.promise")
-  return self:get_sessions():next(function(sessions)
-    for _, session in ipairs(sessions) do
-      if not (session.time and session.time.archived) then
-        return Promise.resolve(session)
-      end
-    end
-
-    return Promise.reject("No OpenCode session found for `" .. vim.fn.getcwd() .. "`. Start one in the TUI.")
-  end)
-end
-
----@param session_id string
----@param text string
----@return Promise<any>
-function Server:prompt(session_id, text)
-  return self:request("/api/session/" .. session_id .. "/prompt", "POST", { text = text })
-end
-
----Registered OpenCode command templates (built-in and user-defined).
----
----@return Promise<{ name: string, description?: string }[]>
-function Server:get_commands()
-  local Promise = require("opencode.promise")
-  return self:request("/api/command", "GET"):next(function(response)
-    return Promise.resolve(response and response.data or {})
-  end)
-end
-
----Run a registered OpenCode command in a session.
----
----@param session_id string
----@param name string
----@param text string Arguments for the command.
----@return Promise<any>
-function Server:run_command(session_id, name, text)
-  return self:request("/api/session/" .. session_id .. "/command", "POST", { name = name, text = text })
-end
-
----@param session_id string
----@param request_id string
----@param decision opencode.server.PermissionReply
----@return Promise<any>
-function Server:permit(session_id, request_id, decision)
-  return self:request(
-    "/api/session/" .. session_id .. "/permission/" .. request_id .. "/reply",
-    "POST",
-    { decision = decision }
-  )
 end
 
 return Server
