@@ -97,14 +97,11 @@ local function no_tui_message()
   if server_opts.url ~= nil then
     return "Attach a TUI with `opencode --server " .. tostring(server_opts.url) .. "`."
   end
-  if require("opencode.server").connected then
-    return "OpenCode is running but not connected. Restart it from this directory."
-  end
   local registrations = require("opencode.server.discovery").registrations()
   if #registrations == 0 then
     return "OpenCode is not running. Start `opencode` in this directory."
   end
-  return "OpenCode is running but not connected. Restart it from this directory."
+  return "OpenCode is not connected to this editor yet. Wait up to 10 seconds and try again."
 end
 
 ---Mention a whole file or an explicit line range.

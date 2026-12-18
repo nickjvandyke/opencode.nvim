@@ -20,12 +20,7 @@ local M = {}
 local defaults = {
   server = {
     url = nil,
-    connect = true,
-    username = vim.env.OPENCODE_SERVER_USERNAME or "opencode", -- Same env vars and defaults as OpenCode
     password = vim.env.OPENCODE_SERVER_PASSWORD,
-    start = function()
-      vim.cmd("vsplit term://opencode | wincmd p")
-    end,
   },
   contexts = {
     ["@this"] = require("opencode.context.builtins").this,
@@ -89,7 +84,6 @@ local defaults = {
     },
   },
   events = {
-    enabled = true,
     reload = {
       enabled = true,
     },

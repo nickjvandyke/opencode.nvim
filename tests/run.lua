@@ -7,6 +7,9 @@ local specs = {
   "tests.mention_spec",
   "tests.operator_spec",
   "tests.websocket_spec",
+  "tests.retry_spec",
+  "tests.connection_spec",
+  "tests.editor_plugin_spec",
 }
 
 local passed, failed = 0, 0

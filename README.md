@@ -14,7 +14,7 @@ For me, the best tools are the ones that "just work." opencode.nvim is designed 
 
 ## ✨ Features
 
-- Connect to _any_ OpenCode server, or start an integrated instance
+- Connect to a running OpenCode server
 - Inject editor context (cursor, selection, buffer, etc.)
 - Input prompts with completions and highlights
 - Select from built-in and custom prompts
@@ -137,7 +137,7 @@ require("snacks").setup({
 </details>
 
 <details>
-<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (Server)</summary>
+<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (TUI)</summary>
 
 ```lua
 local opencode_cmd = 'opencode'
@@ -149,16 +149,6 @@ local snacks_terminal_opts = {
   },
 }
 
----@type opencode.Opts
-vim.g.opencode_opts = {
-  server = {
-    start = function()
-      require('snacks.terminal').open(opencode_cmd, snacks_terminal_opts)
-    end,
-  },
-}
-
--- Can also leverage toggle functionality.
 -- If you use <leader> here, remove 't' — otherwise Neovim will add input delay to your <leader> when typing in the terminal to watch for the mapping.
 vim.keymap.set({ 'n', 't' }, '<C-.>', function()
   require('snacks.terminal').toggle(opencode_cmd, snacks_terminal_opts)
@@ -259,11 +249,9 @@ Select prompts to review, explain, and improve your code:
 
 ### Server
 
-Run `opencode` and opencode.nvim will automatically find its daemon server! Or point `vim.g.opencode_opts.server.url` to a specific server, including remotes.
+Run `opencode` and opencode.nvim discovers its background daemon automatically. To target a specific server, including remotes, set `vim.g.opencode_opts.server.url` to a URL string, with `server.password` if it requires basic auth. opencode.nvim never starts OpenCode; start `opencode` yourself.
 
-If opencode.nvim can't find a running service, it starts one via `vim.g.opencode_opts.server.start`, defaulting to opening `opencode` in a terminal. See [Integrations > snacks.terminal (Server)](#integrations) for a custom start example.
-
-opencode.nvim prioritizes focused pairing with a single OpenCode instance. As such, it connects to an OpenCode server before interacting with it, listening for events and targeting it for future interactions. Consider disabling `vim.g.opencode_opts.server.connect` if you don't care for disruptive synchronous events like permission requests.
+The editor WebSocket server starts on plugin load and binds `CLAUDE_CODE_SSE_PORT`, then `OPENCODE_EDITOR_SSE_PORT`, else a random localhost port. SSE attaches when a TUI sends `initialize`, disconnects when the last TUI WebSocket client disconnects, and retries once per second for up to 10 attempts after connection loss.
 
 ## 🚀 Usage
 

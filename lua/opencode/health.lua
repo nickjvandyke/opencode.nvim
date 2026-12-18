@@ -64,7 +64,31 @@ function M.check()
     })
   end
 
-  if not (opts and opts.server and opts.server.url) then
+  vim.health.start("opencode.nvim [editor]")
+
+  local editor_status = require("opencode.editor").status()
+  if editor_status.running then
+    vim.health.ok(
+      "Editor WebSocket server listening at `ws://127.0.0.1:"
+        .. tostring(editor_status.port)
+        .. "` with "
+        .. tostring(editor_status.clients)
+        .. " TUI client(s) connected."
+    )
+    if editor_status.lock_path then
+      vim.health.info("IDE lock file: `" .. editor_status.lock_path .. "`.")
+    end
+  elseif editor_status.listening then
+    vim.health.info("Editor WebSocket server is starting.")
+  else
+    vim.health.warn("Editor WebSocket server is not running.", { "Check `:messages` for startup errors." })
+  end
+
+  vim.health.start("opencode.nvim [server]")
+
+  if opts and opts.server and opts.server.url ~= nil then
+    vim.health.info("Configured OpenCode server URL: `" .. tostring(opts.server.url) .. "`.")
+  else
     local registration = require("opencode.server.discovery").registrations()[1]
     if registration then
       vim.health.ok(
@@ -81,27 +105,33 @@ function M.check()
     end
   end
 
-  local connected = require("opencode.server").connected
-  if connected then
-    vim.health.ok("Connected to OpenCode at `" .. connected.url .. "`.")
-  end
-
-  vim.health.start("opencode.nvim [snacks]")
-
-  local snacks_ok, snacks = pcall(require, "snacks")
-  if snacks_ok then
-    if snacks.config.get("input", {}).enabled then
-      vim.health.ok("snacks.input enabled: `ask()` enhanced.")
+  local connection = require("opencode.server.connection").info()
+  if connection.connected then
+    vim.health.ok("Connected to OpenCode SSE at `" .. tostring(connection.server_url) .. "`.")
+  elseif connection.active then
+    if connection.retry_pending then
+      vim.health.info(
+        "OpenCode SSE disconnected; retry "
+          .. tostring(connection.retry_attempts)
+          .. "/"
+          .. tostring(connection.retry_max)
+          .. " pending (every "
+          .. tostring(connection.retry_interval)
+          .. "ms)."
+      )
+    elseif connection.attempting then
+      vim.health.info("Connecting to OpenCode SSE...")
+    elseif connection.retry_exhausted then
+      vim.health.info(
+        "OpenCode SSE disconnected; retries exhausted after "
+          .. tostring(connection.retry_max)
+          .. " attempts. Connect a TUI or resume Neovim to retry."
+      )
     else
-      vim.health.warn("snacks.input disabled: `ask()` not enhanced.")
-    end
-    if snacks.config.get("picker", {}).enabled then
-      vim.health.ok("snacks.picker enabled: `select()` enhanced.")
-    else
-      vim.health.warn("snacks.picker disabled: `select()` enhanced.")
+      vim.health.info("OpenCode SSE disconnected.")
     end
   else
-    vim.health.warn("snacks.nvim not available: `ask()` and `select()` not enhanced.")
+    vim.health.info("No active OpenCode SSE connection; waiting for a TUI to connect.")
   end
 end
 

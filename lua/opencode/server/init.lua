@@ -1,25 +1,24 @@
 ---@class opencode.server.Opts
 ---Full URL of an OpenCode server, e.g. `"http://127.0.0.1:4096"`.
 ---Bypasses local discovery and connects directly.
----If pointing to a headless server, you _must_ attach a TUI via `opencode attach <URL>`.
----@field url? string | fun(callback: fun(url?: string))
----@field connect? boolean Whether to connect to an OpenCode server before interacting with it, listening for events and targeting it for future interactions.
----@field username? string Basic auth username.
+---If pointing to a headless server, you _must_ attach a TUI via `opencode --server <URL>`.
+---@field url? string
 ---@field password? string Basic auth password.
----@field start? fun() | false Start an OpenCode server. Called when none are found; will retry after.
 
 ---@class opencode.server.Credentials
----@field username? string
 ---@field password? string
 
 ---An OpenCode server. OpenCode v2 runs a single background daemon that all clients (TUI, desktop, etc.) attach to.
 ---@class opencode.server.Server
 ---@field url string
----@field username string
 ---@field password? string
 ---@field version string
----@field subscription_job_id? number
+---@field subscription_job_id? integer
 ---@field heartbeat_timer? uv.uv_timer_t
+---@field on_lost? fun(reason: string)
+---@field on_heartbeat? fun()
+---@field _manual_disconnect boolean
+---@field _lost boolean
 local Server = {}
 Server.__index = Server
 
@@ -71,9 +70,10 @@ function Server.new(url, credentials)
 
   local config = require("opencode.config").opts.server or {}
   local creds = credentials or {}
-  self.username = creds.username or config.username or "opencode"
   self.password = creds.password or config.password
   self.heartbeat_timer = vim.uv.new_timer()
+  self._manual_disconnect = false
+  self._lost = false
 
   local Promise = require("opencode.promise")
   return self
@@ -121,7 +121,7 @@ function Server:curl(path, method, body, on_success, on_error, opts)
   if self.password and self.password ~= "" then
     -- We can always send credentials; servers with no auth set just ignore them
     table.insert(cmd, "--user")
-    table.insert(cmd, (self.username or "opencode") .. ":" .. self.password)
+    table.insert(cmd, "opencode:" .. self.password)
   end
 
   -- OpenCode v2 routes instance requests by directory. Without it, a shared
@@ -323,92 +323,6 @@ function Server:permit(session_id, request_id, decision)
     "POST",
     { decision = decision }
   )
-end
-
----How often OpenCode sends heartbeat events.
-local OPENCODE_HEARTBEAT_INTERVAL_MS = 15000
-
----Silence before we treat the subscription as dead.
----Must exceed the heartbeat interval with room for jitter.
-local HEARTBEAT_DEADLINE_MS = OPENCODE_HEARTBEAT_INTERVAL_MS + 5000
-
----The currently connected server.
----Cleared when the server disposes itself, the connection errors, or the heartbeat disappears.
----@type opencode.server.Server?
-Server.connected = nil
-
----Subscribe to this server's SSE stream and dispatch autocmds for received events.
----Disconnects currently connected server first.
----Idempotent.
----
----@return Promise<opencode.server.Server> server Promise that resolves or rejects according to initial connection success.
-function Server:connect()
-  local Promise = require("opencode.promise")
-
-  if Server.connected == self then
-    return Promise.resolve(self)
-  elseif Server.connected then
-    Server.connected:disconnect()
-  end
-
-  local function reset_heartbeat()
-    if self.heartbeat_timer then
-      self.heartbeat_timer:start(
-        HEARTBEAT_DEADLINE_MS,
-        0,
-        vim.schedule_wrap(function()
-          self:disconnect()
-        end)
-      )
-    end
-  end
-
-  return Promise.new(function(resolve, reject)
-    self.subscription_job_id = self:curl(
-      "/api/event",
-      "GET",
-      nil,
-      function(response)
-        reset_heartbeat()
-
-        if response.type == "server.connected" then
-          Server.connected = self
-          resolve(self)
-        elseif response.type == "global.disposed" or response.type == "server.instance.disposed" then
-          self:disconnect()
-        end
-
-        require("opencode.events").emit(response, self)
-      end,
-      -- Server disappeared ungracefully, e.g. process killed, network error, etc.
-      -- Also called on manual disconnects, like our `vim.fn.jobstop`.
-      function(msg)
-        local was_connected = Server.connected == self
-        self:disconnect()
-        if not was_connected then
-          reject(msg)
-        end
-      end,
-      { persistent = true, on_heartbeat = reset_heartbeat }
-    )
-  end)
-end
-
----Unsubscribe from this server's SSE stream and stop the heartbeat timer.
----Idempotent.
-function Server:disconnect()
-  if self.subscription_job_id then
-    vim.fn.jobstop(self.subscription_job_id)
-    self.subscription_job_id = nil
-  end
-  if self.heartbeat_timer then
-    self.heartbeat_timer:stop()
-  end
-
-  if Server.connected == self then
-    Server.connected = nil
-    require("opencode.events.status").reset()
-  end
 end
 
 return Server
