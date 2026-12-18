@@ -14,6 +14,8 @@ M.auth_token = nil
 
 ---@type table<string, function[]>
 local listeners = {}
+---@type string[]
+local workspace_folders = {}
 
 ---Register a listener for `"connect"`, `"disconnect"`, or `"initialize"`.
 ---@param event "connect" | "disconnect" | "initialize"
@@ -210,6 +212,13 @@ function M.start()
     M.lock_path = write_lock(bound_port, token)
   end)
   return M.server ~= nil
+end
+
+---Whether `directory` is inside this editor's workspace (cwd or its worktree root).
+---@param directory string
+---@return boolean
+function M.owns_directory(directory)
+  return require("opencode.editor.lockfile").contains(workspace_folders, directory)
 end
 
 ---Rewrite the lock file for the current working directory and its worktree root.

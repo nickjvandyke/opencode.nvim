@@ -248,6 +248,73 @@ T["a generic listen failure reports the error"] = function()
   assert(result.notes[1].msg:find("Failed to start editor WebSocket server: boom", 1, true), result.notes[1].msg)
 end
 
+T["update_lock returns nil when the editor is not listening"] = function()
+  local result = child.lua_get([=[(function()
+    local editor = require("opencode.editor")
+    local value = editor.update_lock()
+    return { value = value, lock_path = editor.lock_path }
+  end)()]=])
+  eq(result.value, nil)
+  eq(result.lock_path, nil)
+end
+
+T["update_lock writes the current checkout's workspace folders once"] = function()
+  local result = child.lua_get([=[(function()
+    local writes = {}
+    package.loaded["opencode.editor.lockfile"] = {
+      workspace_folders = function()
+        return { "/base", "/base-root" }
+      end,
+      write = function(_, opts)
+        table.insert(writes, { folders = opts.workspace_folders, token = opts.auth_token })
+        return "/tmp/fake.lock"
+      end,
+      contains = require("opencode.editor.lockfile").contains,
+    }
+    local editor = require("opencode.editor")
+    editor.port = 1234
+    editor.auth_token = "token"
+    local path = editor.update_lock()
+    return { writes = writes, path = path, lock_path = editor.lock_path }
+  end)()]=])
+  eq(result.writes, {
+    { folders = { "/base", "/base-root" }, token = "token" },
+  })
+  eq(result.path, "/tmp/fake.lock")
+  eq(result.lock_path, "/tmp/fake.lock")
+end
+
+T["owns_directory follows the workspace folders written to the lock"] = function()
+  local result = child.lua_get([=[(function()
+    package.loaded["opencode.editor.lockfile"] = {
+      workspace_folders = function()
+        return { "/base", "/checkout" }
+      end,
+      write = function()
+        return "/tmp/fake.lock"
+      end,
+      contains = require("opencode.editor.lockfile").contains,
+    }
+    local editor = require("opencode.editor")
+    local before_update = editor.owns_directory("/base/file.lua")
+    editor.port = 1234
+    editor.auth_token = "token"
+    editor.update_lock()
+    return {
+      before_update = before_update,
+      base = editor.owns_directory("/base/file.lua"),
+      subdirectory = editor.owns_directory("/checkout/sub/file.lua"),
+      worktree = editor.owns_directory("/worktree/file.lua"),
+      other = editor.owns_directory("/other/file.lua"),
+    }
+  end)()]=])
+  eq(result.before_update, false)
+  eq(result.base, true)
+  eq(result.subdirectory, true)
+  eq(result.worktree, false)
+  eq(result.other, false)
+end
+
 T["start is idempotent"] = function()
   local result = child.lua_get([=[(function()
     editor_test.setup()
