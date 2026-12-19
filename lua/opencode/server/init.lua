@@ -6,6 +6,13 @@
 local Server = {}
 Server.__index = Server
 
+---@class opencode.server.FileDiffInfo
+---@field file string
+---@field patch string
+---@field additions integer
+---@field deletions integer
+---@field status string
+
 ---Events emitted by OpenCode.
 ---Note the v2 shape: `{ id, type, data }` (v1 used `{ type, properties }`).
 ---Not exhaustive.
@@ -13,9 +20,8 @@ Server.__index = Server
 ---| { id: string, type: "file.edited" | "filesystem.changed", data: { file: string } }
 ---| { id: string, type: "server.connected", data: table }
 ---| { id: string, type: "global.disposed", data: table }
----| { id: string, type: "session.status", data: { sessionID: string, status: { type: "idle" | "busy" | "retry" } } }
----| { id: string, type: "session.execution.failed", data: table }
----| { id: string, type: string, data: table }
+---| { id: string, type: "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.retry.scheduled" | "session.deleted" | "session.archived", data: { sessionID: string }, location?: { directory: string } }
+---| { id: string, type: string, data: table, location?: { directory: string } }
 
 ---Attempt to connect to an OpenCode server and fetch its details.
 ---Rejects if the info request fails — the last line of defense against false-positive server discovery.
@@ -36,12 +42,20 @@ function Server.new(url, password)
   end)
 end
 
+-- Shared by curl/request/get_diff: request forwards opts to curl, and a separate
+-- curl subtype made that forward a LuaLS variance error.
+---@class opencode.server.RequestOpts
+---@field max_time? number
+---@field directory? string
+---@field persistent? boolean
+---@field on_heartbeat? fun()
+
 ---@param path string
 ---@param method "GET" | "POST" | "PATCH" | "DELETE"
 ---@param body table?
 ---@param on_success fun(response: table?)
 ---@param on_error fun(msg: string, code: number, status: number?)
----@param opts? { persistent?: boolean, max_time?: number, on_heartbeat?: fun() }
+---@param opts? opencode.server.RequestOpts
 ---@return number job_id
 function Server:curl(path, method, body, on_success, on_error, opts)
   local url = self.url .. path
@@ -72,7 +86,7 @@ function Server:curl(path, method, body, on_success, on_error, opts)
   -- OpenCode v2 routes instance requests by directory. Without it, a shared
   -- service answers for its own ambient cwd instead of Neovim's project.
   -- Note OpenCode will resolve closest matches, like walking up parent directories.
-  local directory = vim.fn.getcwd()
+  local directory = opts.directory or vim.fn.getcwd()
   if directory and directory ~= "" then
     table.insert(cmd, "-H")
     table.insert(cmd, "x-opencode-directory: " .. vim.uri_encode(directory))
@@ -185,7 +199,7 @@ end
 ---@param path string
 ---@param method "GET" | "POST" | "PATCH" | "DELETE"
 ---@param body table?
----@param opts? { max_time?: number }
+---@param opts? opencode.server.RequestOpts
 ---@return Promise<table?>
 function Server:request(path, method, body, opts)
   return require("opencode.promise").new(function(resolve, reject)
@@ -196,6 +210,18 @@ end
 ---@return Promise<{ version: string }>
 function Server:get_info()
   return self:request("/api/info", "GET")
+end
+
+---Fetch the latest turn diff for a session.
+---@param session_id string
+---@param opts? opencode.server.RequestOpts
+---@return Promise<opencode.server.FileDiffInfo[]>
+function Server:get_diff(session_id, opts)
+  local Promise = require("opencode.promise")
+  local path = "/api/session/" .. vim.uri_encode(session_id) .. "/diff?context=3"
+  return self:request(path, "GET", nil, opts):next(function(response)
+    return Promise.resolve(response and response.data or {})
+  end)
 end
 
 return Server

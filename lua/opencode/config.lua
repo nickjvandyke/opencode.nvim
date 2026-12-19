@@ -1,5 +1,6 @@
 ---@class opencode.Opts
 ---@field reload? { enabled?: boolean } Reload buffers edited by OpenCode in real-time. Sets `vim.o.autoread = true` automatically to enable this unless you've explicitly configured it.
+---@field quickfix? { enabled?: boolean, open?: "first" | "always" | "never" } Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes. `open = "first"` (default) opens the quickfix window once per Neovim session and keeps focus; `"always"` opens it on every turn; `"never"` leaves it closed.
 
 ---Your opencode.nvim configuration.
 ---Passed via global variable for [simpler UX and faster startup](https://mrcjkb.dev/posts/2023-08-22-setup.html).
@@ -12,6 +13,10 @@ local M = {}
 local defaults = {
   reload = {
     enabled = true,
+  },
+  quickfix = {
+    enabled = true,
+    open = "first",
   },
 }
 

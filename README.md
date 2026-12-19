@@ -17,6 +17,7 @@ For me, the best tools are the ones that "just work." opencode.nvim is designed 
 - Mention exact file and line ranges in the connected OpenCode TUI prompt
 - Use standard Neovim operators and visual selections (`go{motion}`, `goo`)
 - Attach to OpenCode's SSE stream and reload edited buffers automatically
+- Create an `OpenCode (turn HH:MM:SS)` quickfix list with each edited hunk after a turn, opening it once by default
 - Forward OpenCode events as Neovim autocmds
 - Show connection and session status in the statusline
 
@@ -184,8 +185,8 @@ vim.api.nvim_create_autocmd("User", {
     -- See the available event types and their data
     vim.notify(vim.inspect(event))
     -- Do something useful
-    if event.type == "session.status" then
-      vim.notify("OpenCode status updated: " .. event.data.status.type)
+    if event.type == "session.execution.succeeded" then
+      vim.notify("OpenCode finished: " .. event.data.sessionID)
     end
   end,
 })
@@ -197,3 +198,34 @@ vim.api.nvim_create_autocmd("User", {
 ### Edits
 
 When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. `vim.o.autoread = true` is set automatically to enable this unless you've explicitly configured it. Disable reloading with `reload.enabled = false`.
+
+### Quickfix
+
+When a turn finishes (`session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`), opencode.nvim fetches the latest turn diff with bounded hunk context and creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per hunk at its new line numbers. Navigate hunks with standard quickfix mappings (`]q`/`[q`, `:copen`) and inspect changes with your inline diff plugin. Binary files and deleted hunks without jumpable lines are skipped. Disable the lists with `quickfix.enabled = false`.
+
+Recent turn lists stay on Neovim's quickfix stack alongside your own lists until evicted by `'chistory'` (default 10). Browse them with `:colder`, `:cnewer`, and `:chistory`. Control the quickfix window with `quickfix.open`:
+
+- `"first"` (default): open once on the first turn of the Neovim session and keep focus where it was.
+- `"always"`: open on every turn and keep focus where it was.
+- `"never"`: create lists without opening the window.
+
+When your own lists interleave, jump directly between turns by title:
+
+```lua
+local function jump_turn(step)
+  local id = vim.fn.getqflist({ id = 0 }).id
+  local nr = vim.fn.getqflist({ id = id, nr = 1 }).nr
+  local last = vim.fn.getqflist({ nr = "$" }).nr
+  local target = nr + step
+  while target >= 1 and target <= last do
+    local title = vim.fn.getqflist({ nr = target, title = 1 }).title
+    if title and title:match("^OpenCode %(turn ") then
+      vim.cmd(("c%s %d"):format(step > 0 and "newer" or "older", math.abs(target - nr)))
+      return
+    end
+    target = target + step
+  end
+end
+vim.keymap.set("n", "[Q", function() jump_turn(-1) end, { desc = "Older OpenCode turn" })
+vim.keymap.set("n", "]Q", function() jump_turn(1) end, { desc = "Newer OpenCode turn" })
+```
