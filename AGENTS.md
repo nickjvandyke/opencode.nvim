@@ -8,12 +8,13 @@ A Neovim Lua plugin that bridges Neovim and the `opencode` CLI (external binary)
 
 - **Public API**: `lua/opencode.lua` — exports `mention()`, `operator()`, `statusline`
 - **Config**: `vim.g.opencode_opts` global (not a `setup()` call); merged with defaults from `lua/opencode/config.lua`
-- **Plugin files**: `plugin/editor.lua` starts the editor WebSocket server, updates the lock on `DirChanged`, attaches SSE on TUI `initialize`, disconnects SSE when the last TUI client disconnects, retries on `VimResume`, and cleans up on `VimLeavePre`; `plugin/reload.lua` and `plugin/status.lua` register the `OpencodeReload` and `OpencodeStatus` autocmd groups
+- **Plugin files**: `plugin/editor.lua` starts the editor WebSocket server, updates the lock on `DirChanged`, attaches SSE on TUI `initialize`, disconnects SSE when the last TUI client disconnects, retries on `VimResume`, and cleans up on `VimLeavePre`; `plugin/reload.lua`, `plugin/status.lua`, and `plugin/quickfix.lua` register the `OpencodeReload`, `OpencodeStatus`, and `OpencodeQuickfix` autocmd groups
 
 ## Config
 
 - Config is passed via `vim.g.opencode_opts` for simpler UX and faster startup (see `lua/opencode/config.lua:9`)
 - `vim.o.autoread` is automatically set to `true` when `reload.enabled = true` (the default) unless the user has explicitly configured it
+- `quickfix.enabled = true` (the default) populates the latest-turn hunk list
 
 ## Dependencies
 
@@ -70,8 +71,9 @@ nvim --headless -l tests/run.lua
 - **Operator**: `operator()` reads the current buffer path and `[`/`]` marks, skips non-file buffers, calls `mention(path, from, to)`, sets `operatorfunc`, and uses `g@` for range + dot-repeat support (`go{motion}`, `goo`).
 - **Server discovery flow** (`lua/opencode/server/discovery.lua`): configured string URL (authoritative, no fallback) → OpenCode background service registrations (`service.json` or `service-<channel>.json`, URL + password; newest first). Attach-only; no process launching or polling.
 - **SSE connection** (`lua/opencode/server/connection.lua`, `retry.lua`): one subscription to `/api/event`, attached on TUI `initialize` and detached when the last TUI editor WebSocket client disconnects; owns the active server, stream job, heartbeat deadline, and reconnect state; retries once per second for up to 10 attempts with re-discovery, fresh budget on handshake/`VimResume`/success, cancelled on explicit disconnect/last client disconnect/`VimLeavePre`.
-- **OpenCode v2 API** (`lua/opencode/server/init.lua`): HTTP API under `/api/*`, basic auth user `opencode`, password from service registration or `opts.server.password`. Requests carry `x-opencode-directory: <nvim cwd>`. Prompts and session targeting stay in the TUI.
+- **OpenCode v2 API** (`lua/opencode/server/init.lua`): HTTP API under `/api/*`, basic auth user `opencode`, password from service registration or `opts.server.password`. Requests carry `x-opencode-directory: <nvim cwd>` unless `opts.directory` overrides it. `get_diff(session_id, opts)` fetches the latest turn diff from `/api/session/<sessionID>/diff?context=3`. Prompts and session targeting stay in the TUI.
 - **Events**: SSE payloads dispatched as `OpencodeEvent:<type>` User autocmds by `connection.lua`, always emitted while connected. OpenCode v2 events are shaped `{ id, type, data }`.
+- **Turn quickfix** (`lua/opencode/quickfix.lua`): on `session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`, fetches the latest turn diff using `event.location.directory` (fallback `getcwd()`) for the request header, resolves diff paths from the git worktree root when present, parses hunk headers into one item per hunk with a file-level `[+a -d]` summary plus the `@@ ... @@` header, skips binary files and non-jumpable deleted hunks, and replaces or recreates one `OpenCode (turn)` quickfix list by id. Zero-hunk turns leave the list untouched.
 - **Statusline** (`lua/opencode/status.lua`): tracks per-session status in a `statuses[sessionID]` map (`"busy" | "error" | "idle"`) from the `session.execution.*` lifecycle, `session.retry.scheduled`, `session.deleted`, and `session.archived`; clears on server dispose/disconnect. Resolves `busy` > `error` > `idle` (when `connection.current()` exists) > disconnected. Always active while linked.
 - **Integration policy**: code that bridges another tool _to_ opencode.nvim (e.g. picker send, terminal toggle) belongs in README recipes. Named contexts, pickers, and attachments are not core.
 

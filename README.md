@@ -17,6 +17,7 @@ For me, the best tools are the ones that "just work." opencode.nvim is designed 
 - Mention exact file and line ranges in the connected OpenCode TUI prompt
 - Use standard Neovim operators and visual selections (`go{motion}`, `goo`)
 - Attach to OpenCode's SSE stream and reload edited buffers automatically
+- Populate an `OpenCode (turn)` quickfix list with each edited hunk after a turn
 - Forward OpenCode events as Neovim autocmds
 - Show connection and session status in the statusline
 
@@ -184,8 +185,8 @@ vim.api.nvim_create_autocmd("User", {
     -- See the available event types and their data
     vim.notify(vim.inspect(event))
     -- Do something useful
-    if event.type == "session.status" then
-      vim.notify("OpenCode status updated: " .. event.data.status.type)
+    if event.type == "session.execution.succeeded" then
+      vim.notify("OpenCode finished: " .. event.data.sessionID)
     end
   end,
 })
@@ -197,3 +198,7 @@ vim.api.nvim_create_autocmd("User", {
 ### Edits
 
 When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. `vim.o.autoread = true` is set automatically to enable this unless you've explicitly configured it. Disable reloading with `reload.enabled = false`.
+
+### Quickfix
+
+When a turn finishes (`session.execution.succeeded`, `session.execution.failed`, or `session.execution.interrupted`), opencode.nvim fetches the latest turn diff with bounded hunk context and populates an `OpenCode (turn)` quickfix list with one entry per hunk at its new line numbers. Navigate hunks with standard quickfix mappings (`]q`/`[q`, `:copen`) and inspect changes with your inline diff plugin. Binary files and deleted hunks without jumpable lines are skipped. Disable the list with `quickfix.enabled = false`.

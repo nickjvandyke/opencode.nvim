@@ -11,6 +11,8 @@ local specs = {
   "tests.connection_spec",
   "tests.editor_plugin_spec",
   "tests.status_spec",
+  "tests.quickfix_spec",
+  "tests.server_spec",
 }
 
 local passed, failed = 0, 0
