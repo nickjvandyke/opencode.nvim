@@ -72,6 +72,7 @@ nvim --headless -l tests/run.lua
 - **SSE connection** (`lua/opencode/server/connection.lua`, `retry.lua`): one subscription to `/api/event`, attached on TUI `initialize` and detached when the last TUI editor WebSocket client disconnects; owns the active server, stream job, heartbeat deadline, and reconnect state; retries once per second for up to 10 attempts with re-discovery, fresh budget on handshake/`VimResume`/success, cancelled on explicit disconnect/last client disconnect/`VimLeavePre`.
 - **OpenCode v2 API** (`lua/opencode/server/init.lua`): HTTP API under `/api/*`, basic auth user `opencode`, password from service registration or `opts.server.password`. Requests carry `x-opencode-directory: <nvim cwd>`. Prompts and session targeting stay in the TUI.
 - **Events**: SSE payloads dispatched as `OpencodeEvent:<type>` User autocmds by `connection.lua`, always emitted while connected. OpenCode v2 events are shaped `{ id, type, data }`.
+- **Statusline** (`lua/opencode/status.lua`): tracks per-session status in a `statuses[sessionID]` map (`"busy" | "error" | "idle"`) from the `session.execution.*` lifecycle, `session.retry.scheduled`, `session.deleted`, and `session.archived`; clears on server dispose/disconnect. Resolves `busy` > `error` > `idle` (when `connection.current()` exists) > disconnected. Always active while linked.
 - **Integration policy**: code that bridges another tool _to_ opencode.nvim (e.g. picker send, terminal toggle) belongs in README recipes. Named contexts, pickers, and attachments are not core.
 
 ## Project vision

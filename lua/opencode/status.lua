@@ -1,18 +1,34 @@
 local M = {}
 
----@type "idle" | "busy" | "error" | nil
-local status = nil
+---@type table<string, "idle" | "busy" | "error">
+local statuses = {}
+
 ---@type string?
 M.url = nil
 
----@return string
-function M.statusline()
-  local url = (M.url and (" " .. M.url:gsub("^%w+://", "")) or "")
-  return M.icon() .. url
+---Resolve the displayed status by priority: busy > error > idle > disconnected.
+---@return "idle" | "busy" | "error" | nil
+local function resolve()
+  local has_error = false
+  for _, status in pairs(statuses) do
+    if status == "busy" then
+      return "busy"
+    elseif status == "error" then
+      has_error = true
+    end
+  end
+  if has_error then
+    return "error"
+  end
+  if require("opencode.server.connection").current() then
+    return "idle"
+  end
+  return nil
 end
 
+---@param status "idle" | "busy" | "error" | nil
 ---@return "󰚩" | "󱜙" | "󱚡" | "󱚧"
-function M.icon()
+local function icon(status)
   if status == "idle" then
     return "󰚩"
   elseif status == "busy" then
@@ -24,29 +40,44 @@ function M.icon()
   end
 end
 
+---@return string
+function M.statusline()
+  local url = (M.url and (" " .. M.url:gsub("^%w+://", "")) or "")
+  return icon(resolve()) .. url
+end
+
 ---@param event opencode.server.Event
 ---@param url string
 function M.update(event, url)
   M.url = url
 
-  if event.type == "server.connected" then
-    status = "idle"
-  elseif event.type == "session.status" then
-    local kind = event.data and event.data.status and event.data.status.type
-    if kind == "idle" then
-      status = "idle"
-    elseif kind == "busy" or kind == "retry" then
-      status = "busy"
+  if event.type == "session.execution.started" or event.type == "session.retry.scheduled" then
+    local session_id = event.data and event.data.sessionID
+    if type(session_id) == "string" then
+      statuses[session_id] = "busy"
+    end
+  elseif event.type == "session.execution.succeeded" or event.type == "session.execution.interrupted" then
+    local session_id = event.data and event.data.sessionID
+    if type(session_id) == "string" then
+      statuses[session_id] = "idle"
     end
   elseif event.type == "session.execution.failed" then
-    status = "error"
+    local session_id = event.data and event.data.sessionID
+    if type(session_id) == "string" then
+      statuses[session_id] = "error"
+    end
+  elseif event.type == "session.deleted" or event.type == "session.archived" then
+    local session_id = event.data and event.data.sessionID
+    if type(session_id) == "string" then
+      statuses[session_id] = nil
+    end
   elseif event.type == "global.disposed" or event.type == "server.instance.disposed" then
     M.reset()
   end
 end
 
 function M.reset()
-  status = nil
+  statuses = {}
   M.url = nil
 end
 

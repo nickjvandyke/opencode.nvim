@@ -10,6 +10,7 @@ local specs = {
   "tests.retry_spec",
   "tests.connection_spec",
   "tests.editor_plugin_spec",
+  "tests.status_spec",
 }
 
 local passed, failed = 0, 0
