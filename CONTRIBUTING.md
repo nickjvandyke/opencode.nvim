@@ -12,9 +12,9 @@ I maintain this in my free time — please allow for variable response times and
 
 If unsure, propose changes in an issue or discussion first!
 
-- Integrate Neovim and OpenCode to maintain familiar flow.
-- Prioritize focused pairing with a single OpenCode instance.
-- Provide novel functionality first, and convenience second.
+- Prompting stays in OpenCode; Neovim explores, points, and reviews.
+- Complement the TUI with standard Neovim primitives, not duplicates of its input, commands, or diff viewer.
+- Keep the public API small and stable; integrations live as recipes.
 - Simple and intuitive UX.
 
 ### Minimize maintenance burden
