@@ -105,8 +105,10 @@ function Promise._resolve(self, value)
   if self._status == PromiseStatus.Rejected then
     return
   end
-  self._status = PromiseStatus.Fulfilled
-  self._value = value
+  if self._status == PromiseStatus.Pending then
+    self._status = PromiseStatus.Fulfilled
+    self._value = value
+  end
   for _ = 1, #self._queued do
     local promise = table.remove(self._queued, 1)
     promise:_start_resolve(self._value)
@@ -143,8 +145,10 @@ function Promise._reject(self, reason)
   if self._status == PromiseStatus.Fulfilled then
     return
   end
-  self._status = PromiseStatus.Rejected
-  self._value = reason
+  if self._status == PromiseStatus.Pending then
+    self._status = PromiseStatus.Rejected
+    self._value = reason
+  end
   self._handled = self._handled or #self._queued > 0
   for _ = 1, #self._queued do
     local promise = table.remove(self._queued, 1)

@@ -214,4 +214,28 @@ T["settled promises ignore later settlement"] = function()
   eq(result.rejected_is_nil, true)
 end
 
+T["repeated same-state settlement is ignored"] = function()
+  local result = child.lua_get([=[(function()
+    local Promise = require("opencode.promise")
+    local fulfilled = pt.settle(Promise.new(function(resolve)
+      resolve("first")
+      resolve("second")
+    end))
+    local rejected = pt.settle(Promise.new(function(_, reject)
+      reject("first-error")
+      reject("second-error")
+    end))
+    return {
+      fulfilled = fulfilled.value,
+      fulfilled_error = fulfilled.error,
+      rejected_error = rejected.error,
+      rejected_is_nil = rejected.value == nil,
+    }
+  end)()]=])
+  eq(result.fulfilled, "first")
+  eq(result.fulfilled_error, nil)
+  eq(result.rejected_error, "first-error")
+  eq(result.rejected_is_nil, true)
+end
+
 return T
