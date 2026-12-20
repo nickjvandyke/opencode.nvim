@@ -5,9 +5,6 @@ local M = {}
 ---@type table<string, opencode.Status>
 local statuses = {}
 
----@type string?
-M.url = nil
-
 ---Resolve the displayed status by priority: busy > error > idle > disconnected.
 ---@return opencode.Status|nil
 local function resolve()
@@ -44,8 +41,7 @@ end
 
 ---@return string
 function M.statusline()
-  local url = (M.url and (" " .. M.url:gsub("^%w+://", "")) or "")
-  return icon(resolve()) .. url
+  return icon(resolve())
 end
 
 ---Per-session status transitions by event type; `false` clears the session.
@@ -61,10 +57,7 @@ local SESSION_STATUS = {
 }
 
 ---@param event opencode.server.Event
----@param url string
-function M.update(event, url)
-  M.url = url
-
+function M.update(event)
   local status = SESSION_STATUS[event.type]
   if status ~= nil then
     local session_id = type(event.data) == "table" and event.data.sessionID or nil
@@ -79,7 +72,6 @@ end
 ---Clear all known session statuses.
 function M.reset()
   statuses = {}
-  M.url = nil
 end
 
 return M

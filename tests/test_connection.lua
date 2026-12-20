@@ -3,6 +3,9 @@ local eq = MiniTest.expect.equality
 
 local child = MiniTest.new_child_neovim()
 
+local BUSY = "󱜙"
+local DISCONNECTED = "󱚧"
+
 local T = MiniTest.new_set({
   hooks = {
     pre_case = function()
@@ -124,7 +127,8 @@ T["stream loss while connected clears current and resets status"] = function()
     local status = require("opencode.status")
     conn.connect(connection, server)
     local current_before = connection.current() == server
-    status.url = server.url
+    status.update({ id = "1", type = "session.execution.started", data = { sessionID = "s1" } })
+    local status_before = status.statusline()
     server.last_stream.on_error("connection lost")
     conn.wait_until(function()
       local info = connection.info()
@@ -137,12 +141,14 @@ T["stream loss while connected clears current and resets status"] = function()
       server_url = info.server_url,
       retry_attempts = info.retry_attempts,
       current_nil = connection.current() == nil,
-      status_url = status.url,
+      status_before = status_before,
+      status_after = status.statusline(),
     }
   end)()]=])
   eq(result.current_before, true)
   assert_retry_scheduled(result)
-  eq(result.status_url, nil)
+  eq(result.status_before, BUSY)
+  eq(result.status_after, DISCONNECTED)
 end
 
 T["handshake failure rejects and schedules a retry"] = function()
@@ -253,7 +259,8 @@ T["attach restarts a connected stream"] = function()
     local status = require("opencode.status")
     conn.connect(connection, server)
     local first = server.last_stream
-    status.url = server.url
+    status.update({ id = "1", type = "session.execution.started", data = { sessionID = "s1" } })
+    local status_before = status.statusline()
     connection.attach()
     conn.wait_until(function()
       return #server.streams == 2
@@ -266,7 +273,7 @@ T["attach restarts a connected stream"] = function()
       state = info.state,
       attempting = info.attempting,
       current_nil = connection.current() == nil,
-      status_url = status.url,
+      status_after = status.statusline(),
     }
     server.last_stream.on_success({ id = "2", type = "server.connected", data = {} })
     conn.wait_until(function()
@@ -276,14 +283,16 @@ T["attach restarts a connected stream"] = function()
       state = before.state,
       attempting = before.attempting,
       current_nil = before.current_nil,
-      status_url = before.status_url,
+      status_before = status_before,
+      status_after = before.status_after,
       current_matches_server = connection.current() == server,
     }
   end)()]=])
   eq(result.state, "connecting")
   eq(result.attempting, true)
   eq(result.current_nil, true)
-  eq(result.status_url, nil)
+  eq(result.status_before, BUSY)
+  eq(result.status_after, DISCONNECTED)
   eq(result.current_matches_server, true)
 end
 
@@ -639,7 +648,8 @@ T["disconnect while connected clears current and resets status"] = function()
     local connection, server = conn.with_fake_server()
     local status = require("opencode.status")
     conn.connect(connection, server)
-    status.url = server.url
+    status.update({ id = "1", type = "session.execution.started", data = { sessionID = "s1" } })
+    local status_before = status.statusline()
     connection.disconnect()
     local info = connection.info()
     return {
@@ -648,7 +658,8 @@ T["disconnect while connected clears current and resets status"] = function()
       state = info.state,
       server_url = info.server_url,
       current_nil = connection.current() == nil,
-      status_url = status.url,
+      status_before = status_before,
+      status_after = status.statusline(),
     }
   end)()]=])
   eq(result.active, false)
@@ -656,7 +667,8 @@ T["disconnect while connected clears current and resets status"] = function()
   eq(result.state, "disconnected")
   eq(result.server_url, nil)
   eq(result.current_nil, true)
-  eq(result.status_url, nil)
+  eq(result.status_before, BUSY)
+  eq(result.status_after, DISCONNECTED)
 end
 
 T["disconnect cancels a pending retry"] = function()

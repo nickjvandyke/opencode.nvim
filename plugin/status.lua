@@ -15,9 +15,7 @@ vim.api.nvim_create_autocmd("User", {
   callback = function(args)
     ---@type opencode.server.Event
     local event = args.data.event
-    ---@type string
-    local url = args.data.url
-    require("opencode.status").update(event, url)
+    require("opencode.status").update(event)
   end,
   desc = "Update OpenCode status",
 })

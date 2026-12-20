@@ -92,7 +92,7 @@ require("lualine").setup({
   sections = {
     lualine_z = {
       {
-        -- Show the currently connected server and its status
+        -- Show the OpenCode connection and session status
         require("opencode").statusline,
       },
     },
