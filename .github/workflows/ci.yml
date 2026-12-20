@@ -32,7 +32,7 @@ jobs:
 
       - name: Install Neovim
         run: |
-          curl -L https://github.com/neovim/neovim/releases/download/v0.12.2/nvim-linux-x86_64.tar.gz -o /opt/nvim.tar.gz
+          curl -L https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz -o /opt/nvim.tar.gz
           mkdir /opt/nvim
           tar xzf /opt/nvim.tar.gz -C /opt/nvim
           mv /opt/nvim/nvim-linux-x86_64/* /opt/nvim
@@ -60,7 +60,7 @@ jobs:
 
       - name: Install Neovim
         run: |
-          curl -L https://github.com/neovim/neovim/releases/download/v0.12.2/nvim-linux-x86_64.tar.gz -o /opt/nvim.tar.gz
+          curl -L https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz -o /opt/nvim.tar.gz
           mkdir /opt/nvim
           tar xzf /opt/nvim.tar.gz -C /opt/nvim
           mv /opt/nvim/nvim-linux-x86_64/* /opt/nvim

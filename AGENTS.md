@@ -13,7 +13,7 @@ A Neovim Lua plugin that bridges Neovim and the `opencode` CLI (external binary)
 ## Config
 
 - Config is passed via `vim.g.opencode_opts` for simpler UX and faster startup (see `lua/opencode/config.lua:9`)
-- `vim.o.autoread` is automatically set to `true` when `reload.enabled = true` (the default) unless the user has explicitly configured it
+- Reload relies on `vim.o.autoread`, which defaults to `true` in Neovim 0.13; the plugin warns when `autoread` is off (older Neovim defaults it to `false`)
 - `quickfix.enabled = true` (the default) creates a fresh `OpenCode (turn HH:MM:SS)` list per turn; `quickfix.open = "first"` (default; `"always"` or `"never"`) controls auto-opening the quickfix window, and `"first"` counts an already-open window as opened; auto-open restores focus and terminal mode
 
 ## Dependencies

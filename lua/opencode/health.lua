@@ -3,10 +3,14 @@ local M = {}
 function M.check()
   vim.health.start("opencode.nvim")
 
-  local uname = vim.uv.os_uname()
+  local uname = vim.uv.os_uname() or { sysname = "?", release = "?", machine = "?" }
   vim.health.info(string.format("OS: %s %s (%s)", uname.sysname, uname.release, uname.machine))
 
-  vim.health.info("Neovim version: `" .. tostring(vim.version()) .. "`")
+  local nvim_version = vim.version()
+  vim.health.info("Neovim version: `" .. tostring(nvim_version) .. "`")
+  if vim.version.lt(nvim_version, "0.12.0") then
+    vim.health.error("Neovim 0.12 or newer is required.", { "Update Neovim." })
+  end
 
   local plugin_dir = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
   local git_hash =

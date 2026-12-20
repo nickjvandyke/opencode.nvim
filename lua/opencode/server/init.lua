@@ -89,6 +89,7 @@ function Server:curl(path, method, body, on_success, on_error, opts)
   local directory = opts.directory or vim.fn.getcwd()
   if directory and directory ~= "" then
     table.insert(cmd, "-H")
+    ---@diagnostic disable-next-line: deprecated
     table.insert(cmd, "x-opencode-directory: " .. vim.uri_encode(directory))
   end
 
@@ -218,6 +219,7 @@ end
 ---@return Promise<opencode.server.FileDiffInfo[]>
 function Server:get_diff(session_id, opts)
   local Promise = require("opencode.promise")
+  ---@diagnostic disable-next-line: deprecated
   local path = "/api/session/" .. vim.uri_encode(session_id) .. "/diff?context=3"
   return self:request(path, "GET", nil, opts):next(function(response)
     return Promise.resolve(response and response.data or {})

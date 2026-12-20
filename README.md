@@ -197,7 +197,7 @@ vim.api.nvim_create_autocmd("User", {
 
 ### Edits
 
-When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. `vim.o.autoread = true` is set automatically to enable this unless you've explicitly configured it. Disable reloading with `reload.enabled = false`.
+When the connected OpenCode edits a file, opencode.nvim reloads the corresponding buffer in real-time. Reloading uses `autoread`, which defaults to `true` in Neovim 0.13. Disable reloading with `reload.enabled = false`.
 
 ### Quickfix
 
