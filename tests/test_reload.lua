@@ -78,4 +78,27 @@ T["reload does not run checktime when disabled"] = function()
   eq(child.lua_get("_G.reload_commands"), {})
 end
 
+T["reload warns once when autoread is off"] = function()
+  load_plugin()
+  local notes = child.lua_get([=[(function()
+    vim.o.autoread = false
+    local notes = {}
+    vim.notify = function(msg, level)
+      table.insert(notes, { msg = msg, level = level })
+    end
+    vim.api.nvim_exec_autocmds("User", {
+      pattern = "OpencodeEvent:file.edited",
+      data = { event = { id = "1", type = "file.edited", data = {} } },
+    })
+    vim.api.nvim_exec_autocmds("User", {
+      pattern = "OpencodeEvent:filesystem.changed",
+      data = { event = { id = "2", type = "filesystem.changed", data = {} } },
+    })
+    return notes
+  end)()]=])
+  eq(#notes, 1)
+  eq(notes[1].level, vim.log.levels.WARN)
+  assert(notes[1].msg:find("autoread", 1, true))
+end
+
 return T
