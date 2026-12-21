@@ -1,11 +1,22 @@
+---@class opencode.ReloadOpts
+---@field enabled? boolean Reload buffers edited by OpenCode in real-time. Defaults to `true`.
+
+---@class opencode.QuickfixOpts
+---@field enabled? boolean Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes. Defaults to `true`.
+---@field open? "first" | "always" | "never" Open the quickfix window on finished turns. `"first"` (default) opens it once per Neovim session; `"always"` opens it on every turn; `"never"` leaves it closed.
+
 ---@class opencode.Opts
----@field reload? { enabled?: boolean } Reload buffers edited by OpenCode in real-time.
----@field quickfix? { enabled?: boolean, open?: "first" | "always" | "never" } Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes. `open = "first"` (default) opens the quickfix window once per Neovim session and keeps focus; `"always"` opens it on every turn; `"never"` leaves it closed.
+---@field reload? opencode.ReloadOpts Reload buffers edited by OpenCode in real-time.
+---@field quickfix? opencode.QuickfixOpts Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes.
 
 ---Your opencode.nvim configuration.
 ---Passed via global variable for [simpler UX and faster startup](https://mrcjkb.dev/posts/2023-08-22-setup.html).
 ---@type opencode.Opts?
 vim.g.opencode_opts = vim.g.opencode_opts
+
+---Print debug diagnostics for OpenCode operations.
+---@type boolean?
+vim.g.opencode_debug = vim.g.opencode_debug
 
 local M = {}
 
