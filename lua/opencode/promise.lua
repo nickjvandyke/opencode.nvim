@@ -1,6 +1,27 @@
 -- https://github.com/notomo/promise.nvim with modifications.
 
----@diagnostic disable: invisible
+-- Known limitations (LuaLS annotations):
+-- - Callbacks are annotated to return only `Promise<U> | nil`. Bare values work at
+--   runtime (see `_start_resolve` and `_start_reject`), but allowing LuaLS to infer `U`
+--   from both `Promise<U>` and bare `U` widens it to `U | Promise<U> | unknown`. Return a
+--   Promise from typed callbacks (`Promise.resolve(value)`) or annotate the chain result
+--   manually.
+-- - LuaLS cannot infer `T` for `Promise.new` from `resolve(value)` calls. Annotate the
+--   result when the executor does not provide enough context.
+-- - LuaLS does not enforce generic arguments on `Promise<...>` assignments, so static
+--   type assertions on `Promise<U>` can pass silently. Assert on downstream callback
+--   parameters instead.
+--
+-- Unintuitive runtime behavior:
+-- - Handler timing is not uniform: a handler queued before settlement can run
+--   synchronously during settlement, while a handler attached after settlement runs on a
+--   later `vim.schedule` tick. Derived promises settle on scheduled ticks.
+-- - `Promise.resolve` always returns a new Promise, even when passed a Promise.
+-- - `finally` ignores its callback's return value and runs it on both outcomes; a thrown
+--   error rejects the returned Promise.
+-- - Unhandled rejection errors are reported from a GC finalizer via `vim.schedule`, so
+--   detection timing is nondeterministic; attaching a handler late may still suppress it.
+-- - Settlement is first-wins: later `resolve`/`reject` calls are ignored once settled.
 
 ---Equivalent to [JavaScript's `Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise).
 ---Typed specifically for LuaLS to correctly infer generics.
@@ -40,13 +61,17 @@ local new_pending = function(on_fulfilled, on_rejected)
   local self = setmetatable(tbl, Promise)
 
   local userdata = new_empty_userdata()
+  ---@diagnostic disable-next-line: invisible
   self._unhandled_detector = setmetatable({ [self] = userdata }, { __mode = "k" })
   getmetatable(userdata).__gc = function()
+    ---@diagnostic disable-next-line: invisible
     if self._status ~= PromiseStatus.Rejected or self._handled then
       return
     end
+    ---@diagnostic disable-next-line: invisible
     self._handled = true
     vim.schedule(function()
+      ---@diagnostic disable-next-line: invisible
       error("unhandled promise rejection: " .. vim.inspect(self._value, { newline = "", indent = "" }), 0)
     end)
   end
@@ -83,6 +108,9 @@ function Promise.new(executor)
   return self
 end
 
+---Return a new fulfilled Promise for `value`.
+---
+---If `value` is a Promise, the new Promise adopts its state; it is not returned directly.
 ---@generic T
 ---@param value T
 ---@return Promise<T>
@@ -92,6 +120,9 @@ function Promise.resolve(value)
   end)
 end
 
+---Return a new rejected Promise with `reason`.
+---
+---`T` cannot be inferred from `reason`; annotate the destination when needed.
 ---@generic T
 ---@param reason any
 ---@return Promise<T>
@@ -182,40 +213,54 @@ function Promise._start_reject(self, reason)
     end)
 end
 
--- Callbacks are typed to _only_ return Promises - never bare values.
--- Otherwise LuaLS infers their union type instead of narrowing to the most specific one.
--- We also seem to need `---@overload`; LuaLS infers `unknown` when annotated via `---@param`.
-
+---Attach fulfillment and rejection handlers and return a derived Promise.
+---
+---Callbacks receive one argument and may return a Promise or a bare value at runtime.
+---The annotations restrict return values to `Promise<U> | nil` to keep LuaLS narrowing
+---`U`; wrap bare results with `Promise.resolve(value)` when relying on typed chaining.
+---At runtime `nil` callbacks are ignored.
 ---@generic T, U
----@overload fun(self: Promise<T>, on_fulfilled: fun(value: T): (Promise<U> | nil), on_rejected?: fun(reason: any): (Promise<U> | nil)): Promise<U>
 ---@param self Promise<T>
+---@param on_fulfilled fun(value: T): (Promise<U> | nil)
+---@param on_rejected? fun(reason: any): (Promise<U> | nil)
 ---@return Promise<U>
 function Promise.next(self, on_fulfilled, on_rejected)
   local promise = new_pending(on_fulfilled, on_rejected)
   table.insert(self._queued, promise)
   vim.schedule(function()
+    ---@diagnostic disable-next-line: invisible
     if self._status == PromiseStatus.Fulfilled then
+      ---@diagnostic disable-next-line: invisible
       return self:_resolve(self._value)
     end
+    ---@diagnostic disable-next-line: invisible
     if self._status == PromiseStatus.Rejected then
+      ---@diagnostic disable-next-line: invisible
       return self:_reject(self._value)
     end
   end)
   return promise
 end
 
+---Handle rejection only; equivalent to `self:next(nil, on_rejected)`.
+---
+---The callback receives the rejection reason, which is an arbitrary value at runtime.
 ---@generic T, U
----@overload fun(self: Promise<T>, on_rejected: fun(reason: any): (Promise<U> | nil)): Promise<U>
 ---@param self Promise<T>
+---@param on_rejected fun(reason: any): (Promise<U> | nil)
 ---@return Promise<U>
 function Promise.catch(self, on_rejected)
   ---@diagnostic disable-next-line: param-type-mismatch
   return self:next(nil, on_rejected)
 end
 
+---Run `on_finally` after fulfillment or rejection and preserve the original outcome.
+---
+---The callback receives no arguments and its return value is ignored. If it throws, the
+---thrown error rejects the returned Promise.
 ---@generic T
----@overload fun(self: Promise<T>, on_finally: fun()): Promise<T>
 ---@param self Promise<T>
+---@param on_finally fun()
 ---@return Promise<T>
 function Promise.finally(self, on_finally)
   return self
