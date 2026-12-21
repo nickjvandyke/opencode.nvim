@@ -273,15 +273,13 @@ end
 ---@param on_finally fun()
 ---@return Promise<T>
 function Promise.finally(self, on_finally)
-  return self
-    :next(function(value)
-      on_finally()
-      return Promise.resolve(value)
-    end)
-    :catch(function(reason)
-      on_finally()
-      return Promise.reject(reason)
-    end)
+  return self:next(function(value)
+    on_finally()
+    return Promise.resolve(value)
+  end, function(reason)
+    on_finally()
+    return Promise.reject(reason)
+  end)
 end
 
 return Promise

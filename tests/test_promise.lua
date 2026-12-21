@@ -222,6 +222,34 @@ T["finally runs on fulfillment and rejection and preserves the outcome"] = funct
   eq(result.rejected_error, "bad")
 end
 
+T["finally runs once when its callback throws and rejects with the error"] = function()
+  local result = child.lua_get([=[(function()
+    local Promise = require("opencode.promise")
+    local fulfilled_calls = 0
+    local fulfilled = pt.settle(Promise.resolve("ok"):finally(function()
+      fulfilled_calls = fulfilled_calls + 1
+      error("finally boom")
+    end))
+    local rejected_calls = 0
+    local rejected = pt.settle(Promise.reject("bad"):finally(function()
+      rejected_calls = rejected_calls + 1
+      error("finally boom on reject")
+    end))
+    return {
+      fulfilled_calls = fulfilled_calls,
+      fulfilled_error = fulfilled.error,
+      rejected_calls = rejected_calls,
+      rejected_error = rejected.error,
+    }
+  end)()]=])
+  eq(result.fulfilled_calls, 1)
+  eq(type(result.fulfilled_error), "string")
+  assert(result.fulfilled_error:find("finally boom", 1, true), result.fulfilled_error)
+  eq(result.rejected_calls, 1)
+  eq(type(result.rejected_error), "string")
+  assert(result.rejected_error:find("finally boom on reject", 1, true), result.rejected_error)
+end
+
 T["settled promises ignore later settlement"] = function()
   local result = child.lua_get([=[(function()
     local Promise = require("opencode.promise")
