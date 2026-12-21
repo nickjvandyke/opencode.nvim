@@ -79,8 +79,12 @@ local new_pending = function(on_fulfilled, on_rejected)
   return self
 end
 
--- Unfortunately LuaLS cannot infer `T` from how `resolve` is called.
-
+---Create a new Promise and run `executor` synchronously.
+---
+---`resolve` accepts a value or a Promise (assimilating its state). Errors thrown by
+---`executor` reject the Promise unless it already settled.
+---
+---LuaLS cannot infer `T` from how `resolve` is called; annotate the result when needed.
 ---@generic T
 ---@param executor fun(resolve: fun(value: T), reject: fun(reason: any))
 ---@return Promise<T>
@@ -104,7 +108,10 @@ function Promise.new(executor)
   local reject = function(reason)
     self:_reject(reason)
   end
-  executor(resolve, reject)
+  local ok, err = pcall(executor, resolve, reject)
+  if not ok then
+    self:_reject(err)
+  end
 
   return self
 end

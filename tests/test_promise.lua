@@ -129,6 +129,38 @@ T["next rejection handler and catch recover with a resolved promise"] = function
   eq(result.via_catch, "caught:boom")
 end
 
+T["executor errors reject the returned promise when still pending"] = function()
+  local result = child.lua_get([=[(function()
+    local Promise = require("opencode.promise")
+    local failed = pt.settle(Promise.new(function()
+      error("executor boom")
+    end))
+    local fulfilled = pt.settle(Promise.new(function(resolve)
+      resolve("kept")
+      error("late boom")
+    end))
+    local rejected = pt.settle(Promise.new(function(_, reject)
+      reject("kept-error")
+      error("late boom")
+    end))
+    return {
+      failed_error = failed.error,
+      failed_is_nil = failed.value == nil,
+      fulfilled = fulfilled.value,
+      fulfilled_error = fulfilled.error,
+      rejected_error = rejected.error,
+      rejected_is_nil = rejected.value == nil,
+    }
+  end)()]=])
+  eq(type(result.failed_error), "string")
+  assert(result.failed_error:find("executor boom", 1, true), result.failed_error)
+  eq(result.failed_is_nil, true)
+  eq(result.fulfilled, "kept")
+  eq(result.fulfilled_error, nil)
+  eq(result.rejected_error, "kept-error")
+  eq(result.rejected_is_nil, true)
+end
+
 T["callback errors reject the returned promise"] = function()
   local result = child.lua_get([=[(function()
     local Promise = require("opencode.promise")
