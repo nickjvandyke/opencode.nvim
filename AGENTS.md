@@ -26,7 +26,7 @@ A Neovim Lua plugin that bridges Neovim and the `opencode` CLI (external binary)
 
 ```bash
 # Type-check
-lua-language-server --configpath .luarc.ci.json --check=.
+scripts/check.sh
 
 # Format check
 stylua --check .
@@ -60,7 +60,7 @@ nvim --headless --noplugin -u ./scripts/minimal_init.lua -c "luafile scripts/run
 
 ## Type-checking (LuaLS)
 
-- Config: `.luarc.ci.json`
+- Config: `.luarc.json`
 - Runtime: `LuaJIT`
 
 ## Architecture notes

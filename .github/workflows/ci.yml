@@ -40,7 +40,7 @@ jobs:
 
       - name: Install Lua Language Server
         run: |
-          curl -L "https://github.com/LuaLS/lua-language-server/releases/download/3.17.1/lua-language-server-3.17.1-linux-x64.tar.gz" -o /opt/lls.tar.gz
+          curl -L "https://github.com/LuaLS/lua-language-server/releases/download/3.19.4/lua-language-server-3.19.4-linux-x64.tar.gz" -o /opt/lls.tar.gz
           mkdir /opt/lls
           tar -xzf /opt/lls.tar.gz -C /opt/lls
           echo "/opt/lls/bin" >> $GITHUB_PATH
@@ -49,8 +49,7 @@ jobs:
         run: git clone --depth 1 https://github.com/nvim-mini/mini.test deps/mini.test
 
       - name: Run Lua LS diagnostics
-        run: |
-          lua-language-server --configpath .luarc.ci.json --check=.
+        run: scripts/check.sh
 
   tests:
     runs-on: ubuntu-latest

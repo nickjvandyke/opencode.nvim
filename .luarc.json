@@ -9,7 +9,7 @@
   },
   "workspace": {
     "library": [
-      "/opt/nvim/share/nvim/runtime/lua",
+      "${env:VIMRUNTIME}/lua",
       "deps/mini.test/lua"
     ]
   }
