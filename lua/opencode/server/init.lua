@@ -13,15 +13,24 @@ Server.__index = Server
 ---@field deletions integer
 ---@field status string
 
----Events emitted by OpenCode.
----Note the v2 shape: `{ id, type, data }` (v1 used `{ type, properties }`).
----Not exhaustive.
----@alias opencode.server.Event
----| { id: string, type: "file.edited" | "filesystem.changed", data: { file: string } }
----| { id: string, type: "server.connected", data: table }
----| { id: string, type: "global.disposed", data: table }
+---Closed union of known OpenCode event shapes, for narrowing. Forwarded events may
+---have other types; use `opencode.server.Event` when accepting arbitrary events.
+---@alias opencode.server.KnownEvent
+---| { id: string, type: "file.edited" | "filesystem.changed", data: { file: string }, location?: { directory: string } }
+---| { id: string, type: "server.connected", data: table, location?: { directory: string } }
+---| { id: string, type: "global.disposed" | "server.instance.disposed", data: table, location?: { directory: string } }
 ---| { id: string, type: "session.execution.started" | "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.retry.scheduled" | "session.deleted" | "session.archived", data: { sessionID: string }, location?: { directory: string } }
+
+---Events emitted by OpenCode, including unknown future types.
+---Not exhaustive; narrow with `opencode.server.KnownEvent` or type guards.
+---@alias opencode.server.Event
+---| opencode.server.KnownEvent
 ---| { id: string, type: string, data: table, location?: { directory: string } }
+
+---Payload delivered to `OpencodeEvent:<type>` User autocmds as `args.data`.
+---@class opencode.server.EventPayload
+---@field event opencode.server.Event
+---@field url string
 
 ---Attempt to connect to an OpenCode server and fetch its details.
 ---Rejects if the info request fails — the last line of defense against false-positive server discovery.

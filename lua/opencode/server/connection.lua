@@ -170,13 +170,15 @@ end
 ---@param response opencode.server.Event
 ---@param srv opencode.server.Server
 local function emit(response, srv)
+  ---@type opencode.server.EventPayload
+  local payload = {
+    event = response,
+    -- Can't pass metatable through here, so listeners need to reconstruct the server object if they want to use its methods
+    url = srv.url,
+  }
   vim.api.nvim_exec_autocmds("User", {
     pattern = "OpencodeEvent:" .. response.type,
-    data = {
-      event = response,
-      -- Can't pass metatable through here, so listeners need to reconstruct the server object if they want to use its methods
-      url = srv.url,
-    },
+    data = payload,
   })
 end
 

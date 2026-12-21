@@ -111,15 +111,16 @@ OpenCode's Server-Sent-Events are forwarded as `OpencodeEvent` autocmds:
 vim.api.nvim_create_autocmd("User", {
   pattern = "OpencodeEvent:*", -- Optionally filter event types
   callback = function(args)
-    ---@type opencode.server.Event
-    local event = args.data.event
-    ---@type string
-    local url = args.data.url
+    ---@type opencode.server.EventPayload
+    local payload = args.data
+    local event = payload.event
 
     -- See the available event types and their data
     vim.notify(vim.inspect(event))
     -- Do something useful
     if event.type == "session.execution.succeeded" then
+      -- Narrow only inside a known-event guard
+      ---@cast event opencode.server.KnownEvent
       vim.notify("OpenCode finished: " .. event.data.sessionID)
     end
   end,
