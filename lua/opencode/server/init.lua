@@ -1,3 +1,5 @@
+---@alias opencode.server.HttpMethod "GET" | "POST" | "PATCH" | "DELETE"
+
 ---An OpenCode server. OpenCode v2 runs a single background daemon that all clients (TUI, desktop, etc.) attach to.
 ---@class opencode.server.Server
 ---@field url string
@@ -60,7 +62,7 @@ end
 ---@field on_heartbeat? fun()
 
 ---@param path string
----@param method "GET" | "POST" | "PATCH" | "DELETE"
+---@param method opencode.server.HttpMethod
 ---@param body table?
 ---@param on_success fun(response: table?)
 ---@param on_error fun(msg: string, code: number, status: number?)
@@ -207,7 +209,7 @@ end
 ---Issue a request and resolve with the decoded response body.
 ---
 ---@param path string
----@param method "GET" | "POST" | "PATCH" | "DELETE"
+---@param method opencode.server.HttpMethod
 ---@param body table?
 ---@param opts? opencode.server.RequestOpts
 ---@return Promise<table?>
