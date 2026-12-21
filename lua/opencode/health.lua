@@ -1,5 +1,63 @@
 local M = {}
 
+local MINIMUM_NEOVIM = { major = 0, minor = 12 }
+local MINIMUM_OPENCODE = "2.0"
+local QUICKFIX_OPEN = { first = true, always = true, never = true }
+
+---@param version vim.Version
+---@return boolean
+local function supports_neovim(version)
+  return version.major > MINIMUM_NEOVIM.major
+    or (version.major == MINIMUM_NEOVIM.major and version.minor >= MINIMUM_NEOVIM.minor)
+end
+
+---@param output string
+---@return string?
+local function parse_opencode_version(output)
+  local token = output:match("v?%d+%.%d+[%w%.%+%-]*")
+  if token and vim.version.parse(token) then
+    return token
+  end
+  return nil
+end
+
+---@param opts opencode.Opts
+---@param reload table
+---@param quickfix table
+local function validate_options(opts, reload, quickfix)
+  if type(opts.reload) ~= "table" then
+    vim.health.warn("`vim.g.opencode_opts.reload` must be a table.", {
+      "Set `vim.g.opencode_opts.reload = { enabled = true }` or `{ enabled = false }`.",
+    })
+  elseif type(reload.enabled) ~= "boolean" then
+    vim.health.warn(
+      "`vim.g.opencode_opts.reload.enabled` must be a boolean, got `" .. type(reload.enabled) .. "`.",
+      { "Set it to `true` or `false`." }
+    )
+  end
+
+  if type(opts.quickfix) ~= "table" then
+    vim.health.warn("`vim.g.opencode_opts.quickfix` must be a table.", {
+      'Set `vim.g.opencode_opts.quickfix = { enabled = true, open = "first" }`.',
+    })
+  else
+    if type(quickfix.enabled) ~= "boolean" then
+      vim.health.warn(
+        "`vim.g.opencode_opts.quickfix.enabled` must be a boolean, got `" .. type(quickfix.enabled) .. "`.",
+        { "Set it to `true` or `false`." }
+      )
+    end
+    if not QUICKFIX_OPEN[quickfix.open] then
+      vim.health.warn(
+        '`vim.g.opencode_opts.quickfix.open` must be `"first"`, `"always"`, or `"never"`, got `'
+          .. tostring(quickfix.open)
+          .. "`.",
+        { 'Set it to one of `"first"`, `"always"`, or `"never"`.' }
+      )
+    end
+  end
+end
+
 function M.check()
   vim.health.start("opencode.nvim")
 
@@ -8,23 +66,33 @@ function M.check()
 
   local nvim_version = vim.version()
   vim.health.info("Neovim version: `" .. tostring(nvim_version) .. "`")
-  if vim.version.lt(nvim_version, "0.12.0") then
+  if not supports_neovim(nvim_version) then
     vim.health.error("Neovim 0.12 or newer is required.", { "Update Neovim." })
   end
 
   local plugin_dir = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
-  local git_hash =
-    vim.trim(vim.fn.system("cd " .. vim.fn.shellescape(plugin_dir) .. " && git rev-parse HEAD")):gsub("\n", "\\n")
-  if vim.v.shell_error == 0 then
+  local git_root = vim.fs.root(plugin_dir, ".git")
+  local git_hash
+  if git_root and vim.fn.executable("git") == 1 then
+    local hash = vim.trim(vim.fn.system({ "git", "-C", git_root, "rev-parse", "HEAD" }))
+    if vim.v.shell_error == 0 and hash ~= "" then
+      git_hash = hash
+    end
+  end
+  if git_hash then
     vim.health.info("opencode.nvim git commit: `" .. git_hash .. "`")
   else
-    vim.health.warn("opencode.nvim git commit: `" .. git_hash .. "`")
+    vim.health.info("opencode.nvim git commit: unavailable")
   end
 
-  vim.health.info("`vim.g.opencode_opts`: " .. vim.inspect(vim.g.opencode_opts))
   local opts = require("opencode.config").opts
+  local reload = type(opts.reload) == "table" and opts.reload or {}
+  local quickfix = type(opts.quickfix) == "table" and opts.quickfix or {}
+  local opts_label = vim.g.opencode_opts == nil and "Effective options (defaults): " or "Effective options: "
+  vim.health.info(opts_label .. vim.inspect(opts, { newline = " ", indent = "" }))
+  validate_options(opts, reload, quickfix)
 
-  if opts.reload.enabled and not vim.o.autoread then
+  if reload.enabled == true and not vim.o.autoread then
     vim.health.warn(
       "`vim.g.opencode_opts.reload.enabled = true` but `vim.o.autoread = false`: files edited by `opencode` can't be automatically reloaded in buffers.",
       "Set `vim.o.autoread = true`."
@@ -34,25 +102,39 @@ function M.check()
   vim.health.start("opencode.nvim [executables]")
 
   if vim.fn.executable("opencode") == 1 then
-    local found_version = vim.trim(vim.fn.system("opencode --version"))
-    vim.health.ok("`" .. found_version .. "`" .. " available.")
-
-    local found_version_parsed = vim.version.parse(found_version)
-    local minimum_version = "2.0"
-    local minimum_version_parsed = vim.version.parse(minimum_version)
-    if
-      found_version_parsed
-      and minimum_version_parsed
-      and vim.version.cmp(found_version_parsed, minimum_version_parsed) < 0
-    then
-      vim.health.warn(
-        "`opencode` version is older than the minimum supported version `"
-          .. minimum_version
-          .. "`: may cause compatibility issues.",
-        {
-          "Update `opencode`.",
-        }
-      )
+    local output = vim.trim(vim.fn.system({ "opencode", "--version" }))
+    if vim.v.shell_error ~= 0 or output == "" then
+      local message = vim.v.shell_error ~= 0 and "`opencode --version` failed."
+        or "`opencode --version` returned no version."
+      vim.health.error(message, {
+        output ~= "" and ("Output: " .. output) or "Run `opencode --version` in a terminal to check the installation.",
+      })
+    else
+      local version_token = parse_opencode_version(output)
+      if not version_token then
+        vim.health.warn("Could not parse `opencode` version from `" .. output .. "`.", {
+          "Ensure `opencode --version` prints a version like `v2.0.0`.",
+        })
+      else
+        local display = version_token:sub(1, 1) == "v" and version_token or ("v" .. version_token)
+        vim.health.ok("`opencode` " .. display .. " available.")
+        local found_version_parsed = vim.version.parse(version_token)
+        local minimum_version_parsed = vim.version.parse(MINIMUM_OPENCODE)
+        if
+          found_version_parsed
+          and minimum_version_parsed
+          and vim.version.cmp(found_version_parsed, minimum_version_parsed) < 0
+        then
+          vim.health.warn(
+            "`opencode` "
+              .. display
+              .. " is older than the minimum supported version `"
+              .. MINIMUM_OPENCODE
+              .. "`: may cause compatibility issues.",
+            { "Update `opencode`." }
+          )
+        end
+      end
     end
   else
     vim.health.error("`opencode` executable not found in `$PATH`.", {
@@ -72,12 +154,15 @@ function M.check()
 
   local editor_status = require("opencode.editor").status()
   if editor_status.running then
+    local clients = editor_status.clients or 0
     vim.health.ok(
       "Editor WebSocket server listening at `ws://127.0.0.1:"
         .. tostring(editor_status.port)
         .. "` with "
-        .. tostring(editor_status.clients)
-        .. " TUI client(s) connected."
+        .. tostring(clients)
+        .. " TUI client"
+        .. (clients == 1 and "" or "s")
+        .. " connected."
     )
     if editor_status.lock_path then
       vim.health.info("IDE lock file: `" .. editor_status.lock_path .. "`.")
@@ -120,10 +205,9 @@ function M.check()
     elseif connection.attempting then
       vim.health.info("Connecting to OpenCode SSE...")
     elseif connection.retry_exhausted then
-      vim.health.info(
-        "OpenCode SSE disconnected; retries exhausted after "
-          .. tostring(connection.retry_max)
-          .. " attempts. Connect a TUI or resume Neovim to retry."
+      vim.health.warn(
+        "OpenCode SSE disconnected; retries exhausted after " .. tostring(connection.retry_max) .. " attempts.",
+        { "Reconnect the TUI or resume Neovim to retry." }
       )
     else
       vim.health.info("OpenCode SSE disconnected.")
