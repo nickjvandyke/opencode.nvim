@@ -205,7 +205,7 @@ function Promise.next(self, on_fulfilled, on_rejected)
 end
 
 ---@generic T, U
----@overload fun(self: Promise<T>, on_rejected: fun(value: T): (Promise<U> | nil)): Promise<U>
+---@overload fun(self: Promise<T>, on_rejected: fun(reason: any): (Promise<U> | nil)): Promise<U>
 ---@param self Promise<T>
 ---@return Promise<U>
 function Promise.catch(self, on_rejected)
