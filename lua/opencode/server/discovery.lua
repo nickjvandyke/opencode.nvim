@@ -86,9 +86,9 @@ function M.scan()
       else
         table.insert(registrations, {
           url = decoded.url,
-          password = decoded.password,
-          pid = decoded.pid,
-          version = decoded.version,
+          password = type(decoded.password) == "string" and decoded.password or nil,
+          pid = type(decoded.pid) == "number" and decoded.pid or nil,
+          version = type(decoded.version) == "string" and decoded.version or nil,
           name = candidate.name,
           path = candidate.path,
         })

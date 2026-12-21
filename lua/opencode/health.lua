@@ -238,8 +238,8 @@ function M.check()
   local scan = require("opencode.server.discovery").scan()
   if #scan.registrations > 0 then
     for _, registration in ipairs(scan.registrations) do
-      local version = registration.version and (" (v" .. registration.version .. ")") or ""
-      local pid = registration.pid and (" pid " .. tostring(registration.pid)) or ""
+      local version = type(registration.version) == "string" and (" (v" .. registration.version .. ")") or ""
+      local pid = type(registration.pid) == "number" and (" pid " .. tostring(registration.pid)) or ""
       vim.health.info(
         "OpenCode background service"
           .. version

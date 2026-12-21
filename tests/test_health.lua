@@ -424,6 +424,40 @@ T["lists all service registrations, invalid files, and dead pids"] = function()
   assert(warns[2].msg:find("invalid JSON", 1, true), warns[2].msg)
 end
 
+T["handles registrations without optional metadata"] = function()
+  local result = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.scan = {
+      state_dir = "/tmp/opencode-state",
+      registrations = {
+        {
+          url = "http://127.0.0.1:4096",
+          name = "service.json",
+          path = "/tmp/opencode-state/service.json",
+          version = "2.6.4",
+          pid = 111,
+        },
+        {
+          url = "http://127.0.0.1:4097",
+          name = "service-prod.json",
+          path = "/tmp/opencode-state/service-prod.json",
+        },
+      },
+      invalid = {},
+    }
+    return { entries = health_test.run() }
+  end)()]=])
+  local messages = {}
+  for _, entry in ipairs(by_kind(result.entries, "info")) do
+    if entry.msg:find("OpenCode background service", 1, true) then
+      table.insert(messages, entry.msg)
+    end
+  end
+  eq(#messages, 2)
+  assert(messages[2]:find("service-prod.json", 1, true), messages[2])
+  assert(not messages[2]:find("vim.NIL", 1, true), messages[2])
+end
+
 T["reports the searched state directory when no service is registered"] = function()
   local entries = child.lua_get([=[(function()
     health_test.setup()

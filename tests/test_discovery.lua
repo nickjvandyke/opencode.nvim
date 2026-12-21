@@ -357,4 +357,23 @@ T["scan reports invalid registration files with reasons"] = function()
   })
 end
 
+T["scan drops null and wrong-type optional metadata"] = function()
+  local result = child.lua_get([=[(function()
+    local dir = disc.state_dir()
+    disc.write(dir, "service-null.json", '{"url":"http://null","password":null,"pid":null,"version":null}', 2000)
+    disc.write(dir, "service-wrong.json", '{"url":"http://wrong","password":123,"pid":"123","version":2}', 1000)
+    local scan = require("opencode.server.discovery").scan()
+    return { registrations = scan.registrations }
+  end)()]=])
+  eq(#result.registrations, 2)
+  eq(result.registrations[1].url, "http://null")
+  eq(result.registrations[1].password, nil)
+  eq(result.registrations[1].pid, nil)
+  eq(result.registrations[1].version, nil)
+  eq(result.registrations[2].url, "http://wrong")
+  eq(result.registrations[2].password, nil)
+  eq(result.registrations[2].pid, nil)
+  eq(result.registrations[2].version, nil)
+end
+
 return T
