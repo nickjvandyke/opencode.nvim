@@ -69,6 +69,7 @@ end
 ---Attach-only discovery of OpenCode background services registered in its state directory (`service.json` or `service-<channel>.json`), newest first.
 ---
 ---@return Promise<opencode.server.Server>
+---@nodiscard
 function M.find()
   local Promise = require("opencode.promise")
 

@@ -40,6 +40,7 @@ Server.__index = Server
 ---@param url string
 ---@param password? string
 ---@return Promise<opencode.server.Server>
+---@nodiscard
 function Server.new(url, password)
   local self = setmetatable({}, Server)
   url = url:gsub("/$", "")
@@ -213,6 +214,7 @@ end
 ---@param body table?
 ---@param opts? opencode.server.RequestOpts
 ---@return Promise<table?>
+---@nodiscard
 function Server:request(path, method, body, opts)
   return require("opencode.promise").new(function(resolve, reject)
     self:curl(path, method, body, resolve, reject, opts)
@@ -220,6 +222,7 @@ function Server:request(path, method, body, opts)
 end
 
 ---@return Promise<{ version: string }>
+---@nodiscard
 function Server:get_info()
   return self:request("/api/info", "GET")
 end
@@ -228,6 +231,7 @@ end
 ---@param session_id string
 ---@param opts? opencode.server.RequestOpts
 ---@return Promise<opencode.server.FileDiffInfo[]>
+---@nodiscard
 function Server:get_diff(session_id, opts)
   local Promise = require("opencode.promise")
   ---@diagnostic disable-next-line: deprecated

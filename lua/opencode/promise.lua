@@ -84,6 +84,7 @@ end
 ---@generic T
 ---@param executor fun(resolve: fun(value: T), reject: fun(reason: any))
 ---@return Promise<T>
+---@nodiscard
 function Promise.new(executor)
   local self = new_pending()
 
@@ -114,6 +115,7 @@ end
 ---@generic T
 ---@param value T
 ---@return Promise<T>
+---@nodiscard
 function Promise.resolve(value)
   return Promise.new(function(resolve, _)
     resolve(value)
@@ -126,6 +128,7 @@ end
 ---@generic T
 ---@param reason any
 ---@return Promise<T>
+---@nodiscard
 function Promise.reject(reason)
   return Promise.new(function(_, reject)
     reject(reason)
