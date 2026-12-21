@@ -35,14 +35,23 @@ local T = MiniTest.new_set({
           health_test.editor_status = {
             running = true,
             listening = true,
+            attempted = true,
             port = 1234,
+            port_source = "random",
             lock_path = "/tmp/opencode-test.lock",
             clients = 0,
+            error = nil,
           }
           health_test.connection = { connected = false, active = false }
-          health_test.registrations = {}
+          health_test.scan = {
+            state_dir = "/tmp/opencode-state",
+            registrations = {},
+            invalid = {},
+          }
           vim.g.opencode_opts = nil
           vim.o.autoread = true
+          vim.env.CLAUDE_CODE_SSE_PORT = nil
+          vim.env.OPENCODE_EDITOR_SSE_PORT = nil
           vim.health = {
             start = function(name)
               table.insert(health_test.entries, { kind = "start", msg = name })
@@ -67,8 +76,11 @@ local T = MiniTest.new_set({
             end,
           }
           package.loaded["opencode.server.discovery"] = {
+            scan = function()
+              return health_test.scan
+            end,
             registrations = function()
-              return health_test.registrations
+              return health_test.scan.registrations
             end,
           }
           package.loaded["opencode.server.connection"] = {
@@ -224,7 +236,7 @@ T["errors when opencode version command fails"] = function()
   eq(errors[1].advice, { "Output: boom" })
 end
 
-T["reports exhausted retries as a warning"] = function()
+T["reports exhausted retries as a warning with the last error"] = function()
   local entries = child.lua_get([=[(function()
     health_test.setup()
     health_test.connection = {
@@ -236,13 +248,220 @@ T["reports exhausted retries as a warning"] = function()
       retry_max = 10,
       retry_attempts = 10,
       retry_interval = 1000,
+      last_error = "no server",
     }
     return health_test.run()
   end)()]=])
   local warns = by_kind(entries, "warn")
   eq(#warns, 1)
   assert(warns[1].msg:find("retries exhausted after 10 attempts", 1, true), warns[1].msg)
+  assert(warns[1].msg:find("Last error: no server.", 1, true), warns[1].msg)
   eq(warns[1].advice, { "Reconnect the TUI or resume Neovim to retry." })
+end
+
+T["reports an editor server that has not started yet"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.editor_status = { running = false, listening = false, attempted = false, clients = 0 }
+    return health_test.run()
+  end)()]=])
+  eq(#by_kind(entries, "warn"), 0)
+  eq(#by_kind(entries, "error"), 0)
+  local found = false
+  for _, entry in ipairs(by_kind(entries, "info")) do
+    if entry.msg == "Editor WebSocket server has not started yet." then
+      found = true
+    end
+  end
+  assert(found, "expected an informational not-started message")
+end
+
+T["reports editor startup failure as an error"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.editor_status = {
+      running = false,
+      listening = false,
+      attempted = true,
+      clients = 0,
+      error = "Failed to start editor WebSocket server: boom",
+    }
+    return health_test.run()
+  end)()]=])
+  local errors = by_kind(entries, "error")
+  eq(#errors, 1)
+  assert(errors[1].msg:find("boom", 1, true), errors[1].msg)
+end
+
+T["errors when a running editor has no lock file"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.editor_status.lock_path = nil
+    return health_test.run()
+  end)()]=])
+  local errors = by_kind(entries, "error")
+  eq(#errors, 1)
+  assert(errors[1].msg:find("IDE lock file is missing", 1, true), errors[1].msg)
+end
+
+T["shows editor port overrides and client count wording"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    vim.env.CLAUDE_CODE_SSE_PORT = "1111"
+    vim.env.OPENCODE_EDITOR_SSE_PORT = "2222"
+    health_test.editor_status.port_source = "CLAUDE_CODE_SSE_PORT"
+    health_test.editor_status.clients = 1
+    return health_test.run()
+  end)()]=])
+  local oks = by_kind(entries, "ok")
+  local found_singular = false
+  for _, entry in ipairs(oks) do
+    if entry.msg:find("with 1 TUI client connected.", 1, true) then
+      found_singular = true
+    end
+  end
+  assert(found_singular, "expected singular TUI client wording")
+  local found_source = false
+  local found_env = false
+  for _, entry in ipairs(by_kind(entries, "info")) do
+    if entry.msg == "Editor port source: `CLAUDE_CODE_SSE_PORT`." then
+      found_source = true
+    elseif entry.msg == "Editor port environment: `CLAUDE_CODE_SSE_PORT=1111`, `OPENCODE_EDITOR_SSE_PORT=2222`." then
+      found_env = true
+    end
+  end
+  assert(found_source, "expected port source info")
+  assert(found_env, "expected port environment info")
+end
+
+T["explains why SSE is inactive"] = function()
+  local result = child.lua_get([=[(function()
+    local out = {}
+    local function inactive_message(status)
+      health_test.setup()
+      health_test.editor_status = status
+      local entries = health_test.run()
+      for _, entry in ipairs(entries) do
+        if entry.kind == "info" and entry.msg:find("No active OpenCode SSE connection", 1, true) then
+          return entry.msg
+        end
+      end
+    end
+    out.stopped = inactive_message({ running = false, listening = false, attempted = true, clients = 0 })
+    out.connected_client = inactive_message({
+      running = true,
+      listening = true,
+      attempted = true,
+      port = 1234,
+      lock_path = "/tmp/x",
+      clients = 1,
+    })
+    out.waiting = inactive_message({
+      running = true,
+      listening = true,
+      attempted = true,
+      port = 1234,
+      lock_path = "/tmp/x",
+      clients = 0,
+    })
+    return out
+  end)()]=])
+  assert(result.stopped:find("editor WebSocket server is not running", 1, true), result.stopped)
+  assert(
+    result.connected_client:find("TUI client is connected but has not initialized", 1, true),
+    result.connected_client
+  )
+  assert(result.waiting:find("waiting for a TUI to connect", 1, true), result.waiting)
+end
+
+T["lists all service registrations, invalid files, and dead pids"] = function()
+  local result = child.lua_get([=[(function()
+    health_test.setup()
+    vim.uv.kill = function(pid)
+      if pid == 424242 then
+        return nil, "ESRCH: no such process", "ESRCH"
+      end
+      return 0
+    end
+    health_test.scan = {
+      state_dir = "/tmp/opencode-state",
+      registrations = {
+        {
+          url = "http://127.0.0.1:4096",
+          name = "service.json",
+          path = "/tmp/opencode-state/service.json",
+          version = "2.6.4",
+          pid = 111,
+        },
+        {
+          url = "http://127.0.0.1:4097",
+          name = "service-prod.json",
+          path = "/tmp/opencode-state/service-prod.json",
+          pid = 424242,
+        },
+      },
+      invalid = {
+        { name = "service-bad.json", path = "/tmp/opencode-state/service-bad.json", reason = "invalid JSON" },
+      },
+    }
+    return { entries = health_test.run() }
+  end)()]=])
+  local registration_messages = {}
+  for _, entry in ipairs(by_kind(result.entries, "info")) do
+    if entry.msg:find("OpenCode background service", 1, true) then
+      table.insert(registration_messages, entry.msg)
+    end
+  end
+  eq(#registration_messages, 2)
+  assert(registration_messages[1]:find("service.json", 1, true), registration_messages[1])
+  assert(registration_messages[1]:find("http://127.0.0.1:4096", 1, true), registration_messages[1])
+  assert(registration_messages[1]:find("v2.6.4", 1, true), registration_messages[1])
+  assert(registration_messages[2]:find("service-prod.json", 1, true), registration_messages[2])
+  local warns = by_kind(result.entries, "warn")
+  eq(#warns, 2)
+  assert(warns[1].msg:find("dead pid 424242", 1, true), warns[1].msg)
+  assert(warns[2].msg:find("service-bad.json", 1, true), warns[2].msg)
+  assert(warns[2].msg:find("invalid JSON", 1, true), warns[2].msg)
+end
+
+T["reports the searched state directory when no service is registered"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.scan = { state_dir = "/custom/state/opencode", registrations = {}, invalid = {} }
+    return health_test.run()
+  end)()]=])
+  local found = false
+  for _, entry in ipairs(by_kind(entries, "info")) do
+    if entry.msg:find("No OpenCode background service registered in `/custom/state/opencode`", 1, true) then
+      found = true
+    end
+  end
+  assert(found, "expected the searched state directory in the health output")
+end
+
+T["shows the last connection error while retrying"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    health_test.connection = {
+      connected = false,
+      active = true,
+      retry_pending = true,
+      attempting = false,
+      retry_exhausted = false,
+      retry_attempts = 2,
+      retry_max = 10,
+      retry_interval = 1000,
+      last_error = "connection lost\n  retry later.",
+    }
+    return health_test.run()
+  end)()]=])
+  local found = false
+  for _, entry in ipairs(by_kind(entries, "info")) do
+    if entry.msg:find("Last error: connection lost retry later.", 1, true) then
+      found = true
+    end
+  end
+  assert(found, "expected the last connection error in retry output")
 end
 
 return T

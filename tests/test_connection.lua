@@ -140,6 +140,7 @@ T["stream loss while connected clears current and resets status"] = function()
       state = info.state,
       server_url = info.server_url,
       retry_attempts = info.retry_attempts,
+      last_error = info.last_error,
       current_nil = connection.current() == nil,
       status_before = status_before,
       status_after = status.statusline(),
@@ -147,6 +148,7 @@ T["stream loss while connected clears current and resets status"] = function()
   end)()]=])
   eq(result.current_before, true)
   assert_retry_scheduled(result)
+  eq(result.last_error, "connection lost")
   eq(result.status_before, BUSY)
   eq(result.status_after, DISCONNECTED)
 end
@@ -549,12 +551,14 @@ T["discovery failure schedules a retry"] = function()
       active = info.active,
       state = info.state,
       retry_attempts = info.retry_attempts,
+      last_error = info.last_error,
       server_url = info.server_url,
       current_nil = connection.current() == nil,
       streams = #server.streams,
     }
   end)()]=])
   eq(result.active, true)
+  eq(result.last_error, "no server")
   eq(result.streams, 0)
   assert_retry_scheduled(result)
 end
@@ -630,17 +634,21 @@ T["retries stop after exhaustion and attach starts a fresh budget"] = function()
       exhausted = exhausted.retry_exhausted,
       retry_attempts = exhausted.retry_attempts,
       state = exhausted.state,
+      last_error = exhausted.last_error,
       after_exhausted = after.retry_exhausted,
       after_attempts = after.retry_attempts,
       after_connected = after.connected,
+      after_error = after.last_error,
     }
   end)()]=])
   eq(result.exhausted, true)
   eq(result.retry_attempts, 10)
   eq(result.state, "disconnected")
+  eq(result.last_error, "down")
   eq(result.after_exhausted, false)
   eq(result.after_attempts, 0)
   eq(result.after_connected, true)
+  eq(result.after_error, nil)
 end
 
 T["disconnect while connected clears current and resets status"] = function()
@@ -700,9 +708,11 @@ T["disconnect cancels a pending retry"] = function()
     return {
       before_pending = before.retry_pending,
       before_attempts = before.retry_attempts,
+      before_error = before.last_error,
       after_attempts = after.retry_attempts,
       after_pending = after.retry_pending,
       after_active = after.active,
+      after_error = after.last_error,
       final_attempts = final.retry_attempts,
       final_pending = final.retry_pending,
       streams = #server.streams,
@@ -710,9 +720,11 @@ T["disconnect cancels a pending retry"] = function()
   end)()]=])
   eq(result.before_pending, true)
   eq(result.before_attempts, 1)
+  eq(result.before_error, "connection lost")
   eq(result.after_attempts, 0)
   eq(result.after_pending, false)
   eq(result.after_active, false)
+  eq(result.after_error, nil)
   eq(result.final_attempts, 0)
   eq(result.final_pending, false)
   eq(result.streams, 1)
@@ -774,6 +786,30 @@ T["attach with a pending retry restarts immediately with a fresh budget"] = func
   eq(result.mid_pending, false)
   eq(result.final_connected, true)
   eq(result.final_attempts, 0)
+end
+
+T["reconnect clears the last error"] = function()
+  local result = child.lua_get([=[(function()
+    local connection, server = conn.with_fake_server()
+    conn.connect(connection, server)
+    server.last_stream.on_error("connection lost")
+    conn.wait_until(function()
+      local info = connection.info()
+      return not info.connected and info.retry_pending
+    end, "expected retry after stream loss")
+    local before = connection.info().last_error
+    connection.attach()
+    conn.wait_until(function()
+      return #server.streams == 2
+    end, "expected a fresh stream on attach")
+    server.last_stream.on_success({ id = "2", type = "server.connected", data = {} })
+    conn.wait_until(function()
+      return connection.info().connected
+    end, "expected fresh connection")
+    return { before = before, after = connection.info().last_error }
+  end)()]=])
+  eq(result.before, "connection lost")
+  eq(result.after, nil)
 end
 
 T["emitted events include the server url"] = function()

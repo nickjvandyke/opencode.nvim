@@ -72,7 +72,10 @@ T["start listens and writes the IDE lock file and stop removes it"] = function()
       started = started,
       running = status.running,
       listening = status.listening,
+      attempted = status.attempted,
       port = status.port,
+      port_source = status.port_source,
+      error = status.error,
       clients = status.clients,
       lock_path = lock_path,
       expected_lock = lockfile.path(editor.port),
@@ -81,9 +84,13 @@ T["start listens and writes the IDE lock file and stop removes it"] = function()
       cwd = vim.fs.normalize(vim.fn.getcwd()),
     }
     editor.stop()
+    local after_status = editor.status()
     snapshot.after_stop = {
-      running = editor.status().running,
+      running = after_status.running,
+      attempted = after_status.attempted,
       port = editor.port,
+      port_source = after_status.port_source,
+      error = after_status.error,
       lock_path = editor.lock_path,
       lock_exists = vim.uv.fs_stat(lock_path) ~= nil,
     }
@@ -92,6 +99,9 @@ T["start listens and writes the IDE lock file and stop removes it"] = function()
   eq(result.started, true)
   eq(result.running, true)
   eq(result.listening, true)
+  eq(result.attempted, true)
+  eq(result.port_source, "random")
+  eq(result.error, nil)
   eq(result.clients, 0)
   eq(type(result.port), "number")
   eq(result.lock_path, result.expected_lock)
@@ -102,7 +112,10 @@ T["start listens and writes the IDE lock file and stop removes it"] = function()
   eq(result.lock.authToken, result.auth_token)
   eq(result.lock.workspaceFolders, { result.cwd })
   eq(result.after_stop.running, false)
+  eq(result.after_stop.attempted, false)
   eq(result.after_stop.port, nil)
+  eq(result.after_stop.port_source, nil)
+  eq(result.after_stop.error, nil)
   eq(result.after_stop.lock_path, nil)
   eq(result.after_stop.lock_exists, false)
 end
@@ -125,6 +138,7 @@ T["start prefers CLAUDE_CODE_SSE_PORT over OPENCODE_EDITOR_SSE_PORT and warns"] 
     end, "editor did not start listening")
     local out = {
       port = editor.port,
+      port_source = editor.status().port_source,
       claude_port = claude_port,
       editor_port = editor_port,
       notes = editor_test.notes,
@@ -133,6 +147,7 @@ T["start prefers CLAUDE_CODE_SSE_PORT over OPENCODE_EDITOR_SSE_PORT and warns"] 
     return out
   end)()]=])
   eq(result.port, result.claude_port)
+  eq(result.port_source, "CLAUDE_CODE_SSE_PORT")
   assert(result.port ~= result.editor_port, "expected CLAUDE_CODE_SSE_PORT to win")
   eq(#result.notes, 1)
   eq(result.notes[1].level, child.lua_get("vim.log.levels.WARN"))
@@ -170,11 +185,16 @@ T["invalid env ports fall back to a random port"] = function()
     editor_test.wait(function()
       return editor.port ~= nil
     end, "editor did not start listening")
-    local out = { port = editor.port, notes = editor_test.notes }
+    local out = {
+      port = editor.port,
+      port_source = editor.status().port_source,
+      notes = editor_test.notes,
+    }
     editor.stop()
     return out
   end)()]=])
   eq(type(result.port), "number")
+  eq(result.port_source, "random")
   assert(result.port >= 1 and result.port <= 65535)
   eq(#result.notes, 0)
 end
@@ -195,10 +215,14 @@ T["start on an occupied port notifies and leaves the server stopped"] = function
     editor_test.wait(function()
       return #editor_test.notes > 0
     end, "expected a port-in-use error")
+    local status = editor.status()
     local out = {
       notes = editor_test.notes,
-      running = editor.status().running,
+      running = status.running,
+      attempted = status.attempted,
       port = editor.port,
+      port_source = status.port_source,
+      error = status.error,
       server_nil = editor.server == nil,
       expected_port = port,
     }
@@ -212,7 +236,10 @@ T["start on an occupied port notifies and leaves the server stopped"] = function
   assert(result.notes[1].msg:find("OPENCODE_EDITOR_SSE_PORT", 1, true), result.notes[1].msg)
   assert(result.notes[1].msg:find(tostring(result.expected_port), 1, true), result.notes[1].msg)
   eq(result.running, false)
+  eq(result.attempted, true)
   eq(result.port, nil)
+  eq(result.port_source, "OPENCODE_EDITOR_SSE_PORT")
+  eq(result.error, result.notes[1].msg)
   eq(result.server_nil, true)
 end
 
@@ -233,9 +260,12 @@ T["a generic listen failure reports the error"] = function()
     }
     local editor = require("opencode.editor")
     local started = editor.start()
+    local status = editor.status()
     return {
       started = started,
       notes = editor_test.notes,
+      attempted = status.attempted,
+      error = status.error,
       server_nil = editor.server == nil,
       port = editor.port,
     }
@@ -243,9 +273,11 @@ T["a generic listen failure reports the error"] = function()
   eq(result.started, false)
   eq(result.server_nil, true)
   eq(result.port, nil)
+  eq(result.attempted, true)
   eq(#result.notes, 1)
   eq(result.notes[1].level, child.lua_get("vim.log.levels.ERROR"))
   assert(result.notes[1].msg:find("Failed to start editor WebSocket server: boom", 1, true), result.notes[1].msg)
+  eq(result.error, result.notes[1].msg)
 end
 
 T["update_lock returns nil when the editor is not listening"] = function()

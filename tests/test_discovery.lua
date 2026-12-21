@@ -310,4 +310,51 @@ T["find reports the last registration error when all attempts fail"] = function(
   eq(result.attempts, { "http://newest", "http://older" })
 end
 
+T["scan reports the state directory and registration metadata"] = function()
+  local result = child.lua_get([=[(function()
+    local dir = disc.state_dir()
+    disc.write(dir, "service.json", { url = "http://default", password = "p", pid = 123, version = "2.6.4" }, 1000)
+    disc.write(dir, "service-prod.json", { url = "http://prod" }, 2000)
+    local scan = require("opencode.server.discovery").scan()
+    return {
+      state_dir = scan.state_dir,
+      registrations = scan.registrations,
+      invalid = scan.invalid,
+      expected_dir = dir,
+    }
+  end)()]=])
+  eq(result.state_dir, result.expected_dir)
+  eq(result.invalid, {})
+  eq(#result.registrations, 2)
+  eq(result.registrations[1].name, "service-prod.json")
+  eq(result.registrations[1].url, "http://prod")
+  eq(result.registrations[1].path, vim.fs.joinpath(result.expected_dir, "service-prod.json"))
+  eq(result.registrations[2].name, "service.json")
+  eq(result.registrations[2].version, "2.6.4")
+  eq(result.registrations[2].pid, 123)
+end
+
+T["scan reports invalid registration files with reasons"] = function()
+  local result = child.lua_get([=[(function()
+    local dir = disc.state_dir()
+    disc.write(dir, "service-bad.json", "{ not json", 1000)
+    disc.write(dir, "service-empty.json", "", 1000)
+    disc.write(dir, "service-missing-url.json", { password = "x" }, 1000)
+    disc.write(dir, "service-good.json", { url = "http://ok" }, 1000)
+    local scan = require("opencode.server.discovery").scan()
+    local invalid = {}
+    for _, item in ipairs(scan.invalid) do
+      table.insert(invalid, { name = item.name, reason = item.reason })
+    end
+    return { registrations = scan.registrations, invalid = invalid }
+  end)()]=])
+  eq(#result.registrations, 1)
+  eq(result.registrations[1].name, "service-good.json")
+  eq(result.invalid, {
+    { name = "service-bad.json", reason = "invalid JSON" },
+    { name = "service-empty.json", reason = "empty" },
+    { name = "service-missing-url.json", reason = "missing string `url`" },
+  })
+end
+
 return T

@@ -3,6 +3,8 @@ local M = {}
 
 local uv = vim.uv or vim.loop
 
+---@alias opencode.editor.PortSource "CLAUDE_CODE_SSE_PORT" | "OPENCODE_EDITOR_SSE_PORT" | "random"
+
 ---@type opencode.editor.websocket.Server?
 M.server = nil
 ---@type integer?
@@ -11,6 +13,12 @@ M.port = nil
 M.lock_path = nil
 ---@type string?
 M.auth_token = nil
+---@type boolean
+M.start_attempted = false
+---@type string?
+M.last_error = nil
+---@type opencode.editor.PortSource?
+M.port_source = nil
 
 ---@type table<string, function[]>
 local listeners = {}
@@ -123,14 +131,27 @@ function M.send_mention(mention)
   return M.server:broadcast_json(M.at_mentioned(mention))
 end
 
----@return { running: boolean, listening: boolean, port?: integer, lock_path?: string, clients: integer }
+---@class opencode.editor.Status
+---@field running boolean
+---@field listening boolean
+---@field attempted boolean
+---@field port? integer
+---@field port_source? opencode.editor.PortSource
+---@field lock_path? string
+---@field clients integer
+---@field error? string
+
+---@return opencode.editor.Status
 function M.status()
   return {
     running = M.server ~= nil and M.port ~= nil,
     listening = M.server ~= nil,
+    attempted = M.start_attempted,
     port = M.port,
+    port_source = M.port_source,
     lock_path = M.lock_path,
     clients = M.server and M.server:client_count() or 0,
+    error = M.last_error,
   }
 end
 
@@ -140,6 +161,9 @@ function M.start()
   if M.server then
     return true
   end
+  M.start_attempted = true
+  M.last_error = nil
+  M.port_source = nil
   local websocket = require("opencode.editor.websocket")
 
   -- Bind the port the TUI dials; this precedence mirrors the TUI's own.
@@ -155,6 +179,7 @@ function M.start()
 
   local port = claude_port or editor_port
   local env_name = claude_port and "CLAUDE_CODE_SSE_PORT" or (editor_port and "OPENCODE_EDITOR_SSE_PORT" or nil)
+  M.port_source = env_name or "random"
   local token = generate_token()
 
   local ws
@@ -189,26 +214,22 @@ function M.start()
       M.server = nil
       M.auth_token = nil
       ws:close()
+      local message
       if port then
-        vim.notify(
-          "Editor WebSocket port "
-            .. port
-            .. " is in use; another editor plugin owns it. Unset "
-            .. tostring(env_name)
-            .. " so OpenCode falls back to lock scanning.",
-          vim.log.levels.ERROR,
-          { title = "opencode" }
-        )
+        message = "Editor WebSocket port "
+          .. port
+          .. " is in use; another editor plugin owns it. Unset "
+          .. tostring(env_name)
+          .. " so OpenCode falls back to lock scanning."
       else
-        vim.notify(
-          "Failed to start editor WebSocket server: " .. tostring(err),
-          vim.log.levels.ERROR,
-          { title = "opencode" }
-        )
+        message = "Failed to start editor WebSocket server: " .. tostring(err)
       end
+      M.last_error = message
+      vim.notify(message, vim.log.levels.ERROR, { title = "opencode" })
       return
     end
     M.port = bound_port
+    M.last_error = nil
     M.lock_path = write_lock(bound_port, token)
   end)
   return M.server ~= nil
@@ -240,6 +261,9 @@ function M.stop()
   M.port = nil
   M.lock_path = nil
   M.auth_token = nil
+  M.start_attempted = false
+  M.last_error = nil
+  M.port_source = nil
   if server then
     server:close()
   end

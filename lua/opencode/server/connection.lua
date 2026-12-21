@@ -18,6 +18,8 @@ local active_stream = nil
 local attempt_id = 0
 ---@type "disconnected" | "connecting" | "connected"
 local state = "disconnected"
+---@type string?
+local last_error = nil
 
 local attempt
 
@@ -103,6 +105,7 @@ local function handle_stream_loss(stream, reason)
   if current ~= stream.server then
     return
   end
+  last_error = reason
   current = nil
   if state == "connected" or state == "connecting" then
     state = "disconnected"
@@ -281,11 +284,14 @@ attempt = function()
     attempting = false
   end
 
-  local function fail()
+  local function fail(err)
     if not is_current() then
       return
     end
     attempting = false
+    if err ~= nil then
+      last_error = tostring(err)
+    end
     if not active then
       state = "disconnected"
       return
@@ -318,6 +324,7 @@ attempt = function()
             state = "connected"
             immediate = false
             retry:reset()
+            last_error = nil
           end
           succeed()
           return Promise.resolve(srv)
@@ -326,12 +333,12 @@ attempt = function()
           if current == srv then
             current = nil
           end
-          fail()
+          fail(err)
           return Promise.reject(err)
         end)
     end)
-    :catch(function()
-      fail()
+    :catch(function(err)
+      fail(err)
     end)
 end
 
@@ -345,6 +352,7 @@ local function teardown(reason)
   immediate = false
   state = "disconnected"
   current = nil
+  last_error = nil
   if stream then
     close_stream(stream, reason)
   end
@@ -413,6 +421,7 @@ end
 ---@field retry_max integer
 ---@field retry_interval integer
 ---@field server_url? string
+---@field last_error? string
 
 ---State for `:checkhealth` and status.
 ---@return opencode.server.connection.Info
@@ -428,6 +437,7 @@ function M.info()
     retry_max = retry.max_attempts,
     retry_interval = retry.interval,
     server_url = current and current.url or nil,
+    last_error = last_error,
   }
 end
 

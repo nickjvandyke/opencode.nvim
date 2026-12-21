@@ -21,6 +21,42 @@ local function parse_opencode_version(output)
   return nil
 end
 
+---@param pid? number
+---@return boolean?
+local function process_alive(pid)
+  if type(pid) ~= "number" then
+    return nil
+  end
+  local ok, result, err = pcall(vim.uv.kill, pid, 0)
+  if not ok then
+    return nil
+  end
+  if result == 0 then
+    return true
+  end
+  if type(err) == "string" and err:find("ESRCH", 1, true) then
+    return false
+  end
+  return nil
+end
+
+---@param connection opencode.server.connection.Info
+---@return string?
+local function connection_error(connection)
+  local err = connection.last_error
+  if type(err) ~= "string" or err == "" then
+    return nil
+  end
+  return (err:gsub("%s+", " "):gsub("%.$", ""))
+end
+
+---@param connection opencode.server.connection.Info
+---@return string
+local function connection_error_suffix(connection)
+  local err = connection_error(connection)
+  return err and (" Last error: " .. err .. ".") or ""
+end
+
 ---@param opts opencode.Opts
 ---@param reload table
 ---@param quickfix table
@@ -166,26 +202,76 @@ function M.check()
     )
     if editor_status.lock_path then
       vim.health.info("IDE lock file: `" .. editor_status.lock_path .. "`.")
+    else
+      vim.health.error("IDE lock file is missing; OpenCode cannot discover this editor.", {
+        "Check `:messages` for lock file errors.",
+      })
     end
   elseif editor_status.listening then
     vim.health.info("Editor WebSocket server is starting.")
+  elseif not editor_status.attempted then
+    vim.health.info("Editor WebSocket server has not started yet.")
+  elseif editor_status.error then
+    vim.health.error("Editor WebSocket server failed to start: " .. editor_status.error, {
+      "Resolve the startup error and restart Neovim.",
+    })
   else
     vim.health.warn("Editor WebSocket server is not running.", { "Check `:messages` for startup errors." })
   end
 
+  if editor_status.port_source and editor_status.port_source ~= "random" then
+    vim.health.info("Editor port source: `" .. editor_status.port_source .. "`.")
+  end
+  local editor_env = {}
+  if vim.env.CLAUDE_CODE_SSE_PORT and vim.env.CLAUDE_CODE_SSE_PORT ~= "" then
+    table.insert(editor_env, "CLAUDE_CODE_SSE_PORT=" .. vim.env.CLAUDE_CODE_SSE_PORT)
+  end
+  if vim.env.OPENCODE_EDITOR_SSE_PORT and vim.env.OPENCODE_EDITOR_SSE_PORT ~= "" then
+    table.insert(editor_env, "OPENCODE_EDITOR_SSE_PORT=" .. vim.env.OPENCODE_EDITOR_SSE_PORT)
+  end
+  if #editor_env > 0 then
+    vim.health.info("Editor port environment: `" .. table.concat(editor_env, "`, `") .. "`.")
+  end
+
   vim.health.start("opencode.nvim [server]")
 
-  local registration = require("opencode.server.discovery").registrations()[1]
-  if registration then
-    vim.health.ok(
-      "OpenCode background service "
-        .. (registration.version and ("(v" .. registration.version .. ") ") or "")
-        .. "registered at `"
-        .. registration.url
-        .. "`."
-    )
+  local scan = require("opencode.server.discovery").scan()
+  if #scan.registrations > 0 then
+    for _, registration in ipairs(scan.registrations) do
+      local version = registration.version and (" (v" .. registration.version .. ")") or ""
+      local pid = registration.pid and (" pid " .. tostring(registration.pid)) or ""
+      vim.health.info(
+        "OpenCode background service"
+          .. version
+          .. " registered at `"
+          .. registration.url
+          .. "` (`"
+          .. registration.name
+          .. "`"
+          .. pid
+          .. ")."
+      )
+      if process_alive(registration.pid) == false then
+        vim.health.warn(
+          "OpenCode service registration `"
+            .. registration.name
+            .. "` points to dead pid "
+            .. tostring(registration.pid)
+            .. ".",
+          { "Run `opencode` to refresh the service registration, or remove the stale file." }
+        )
+      end
+    end
   else
-    vim.health.info("No OpenCode background service registered yet. Run `opencode` to start it.")
+    vim.health.info(
+      "No OpenCode background service registered in `" .. scan.state_dir .. "`. Run `opencode` to start it."
+    )
+  end
+  for _, invalid in ipairs(scan.invalid or {}) do
+    vim.health.warn(
+      "Ignored invalid OpenCode service registration `" .. invalid.path .. "`: " .. invalid.reason .. ".",
+      { "Fix or remove the registration file, then restart OpenCode." }
+    )
   end
 
   local connection = require("opencode.server.connection").info()
@@ -201,19 +287,27 @@ function M.check()
           .. " pending (every "
           .. tostring(connection.retry_interval)
           .. "ms)."
+          .. connection_error_suffix(connection)
       )
     elseif connection.attempting then
       vim.health.info("Connecting to OpenCode SSE...")
     elseif connection.retry_exhausted then
       vim.health.warn(
-        "OpenCode SSE disconnected; retries exhausted after " .. tostring(connection.retry_max) .. " attempts.",
+        "OpenCode SSE disconnected; retries exhausted after "
+          .. tostring(connection.retry_max)
+          .. " attempts."
+          .. connection_error_suffix(connection),
         { "Reconnect the TUI or resume Neovim to retry." }
       )
     else
-      vim.health.info("OpenCode SSE disconnected.")
+      vim.health.info("OpenCode SSE disconnected." .. connection_error_suffix(connection))
     end
+  elseif not editor_status.running and not editor_status.listening then
+    vim.health.info("No active OpenCode SSE connection; the editor WebSocket server is not running.")
+  elseif (editor_status.clients or 0) > 0 then
+    vim.health.info("No active OpenCode SSE connection; a TUI client is connected but has not initialized.")
   else
-    vim.health.info("No active OpenCode SSE connection; waiting for a TUI to connect.")
+    vim.health.info("No active OpenCode SSE connection; waiting for a TUI to connect to the editor WebSocket server.")
   end
 end
 

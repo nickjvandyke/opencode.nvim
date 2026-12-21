@@ -6,21 +6,39 @@ local M = {}
 ---@field pid? number
 ---@field version? string
 
----Read the registered OpenCode background services (URL + password), newest first.
----
----OpenCode v2 writes `service.json` to its state directory when the service
----starts, or `service-<channel>.json` for channels other than `latest`, `dev`,
----`beta` and `next` (e.g. Nix builds use `prod`). A registration may be stale
----if its server has since exited, so callers should try each in order.
----
----@return opencode.server.discovery.Registration[]
-function M.registrations()
+---@class opencode.server.discovery.Entry
+---@field url string
+---@field password? string
+---@field pid? number
+---@field version? string
+---@field name string
+---@field path string
+
+---@class opencode.server.discovery.InvalidRegistration
+---@field name string
+---@field path string
+---@field reason string
+
+---@class opencode.server.discovery.Scan
+---@field state_dir string
+---@field registrations opencode.server.discovery.Entry[]
+---@field invalid opencode.server.discovery.InvalidRegistration[]
+
+---OpenCode's state directory for background service registrations.
+---@return string
+function M.state_dir()
   local state_home = vim.env.XDG_STATE_HOME
   -- Mirror OpenCode's own resolution: XDG roots based on `os.homedir()`, which on
   -- Windows is `%USERPROFILE%` (where `$HOME` is not reliably set).
   local home = vim.uv.os_homedir() or vim.env.HOME or ""
-  local state_dir = (state_home and state_home ~= "") and vim.fs.joinpath(state_home, "opencode")
+  return (state_home and state_home ~= "") and vim.fs.joinpath(state_home, "opencode")
     or vim.fs.joinpath(home, ".local", "state", "opencode")
+end
+
+---Read service registrations and invalid registration files from the state directory.
+---@return opencode.server.discovery.Scan
+function M.scan()
+  local state_dir = M.state_dir()
 
   local candidates = {}
   for name in vim.fs.dir(state_dir) do
@@ -48,21 +66,57 @@ function M.registrations()
   end)
 
   local registrations = {}
+  local invalid = {}
   for _, candidate in ipairs(candidates) do
     local ok, lines = pcall(vim.fn.readfile, candidate.path)
-    if ok and lines and #lines > 0 then
+    if not ok or not lines then
+      table.insert(invalid, { name = candidate.name, path = candidate.path, reason = "unreadable" })
+    elseif #lines == 0 then
+      table.insert(invalid, { name = candidate.name, path = candidate.path, reason = "empty" })
+    else
       local decoded_ok, decoded = pcall(vim.fn.json_decode, table.concat(lines, "\n"))
-      if decoded_ok and type(decoded) == "table" and type(decoded.url) == "string" then
+      if not decoded_ok then
+        table.insert(invalid, { name = candidate.name, path = candidate.path, reason = "invalid JSON" })
+      elseif type(decoded) ~= "table" or type(decoded.url) ~= "string" then
+        table.insert(invalid, {
+          name = candidate.name,
+          path = candidate.path,
+          reason = "missing string `url`",
+        })
+      else
         table.insert(registrations, {
           url = decoded.url,
           password = decoded.password,
           pid = decoded.pid,
           version = decoded.version,
+          name = candidate.name,
+          path = candidate.path,
         })
       end
     end
   end
 
+  return { state_dir = state_dir, registrations = registrations, invalid = invalid }
+end
+
+---Read the registered OpenCode background services (URL + password), newest first.
+---
+---OpenCode v2 writes `service.json` to its state directory when the service
+---starts, or `service-<channel>.json` for channels other than `latest`, `dev`,
+---`beta` and `next` (e.g. Nix builds use `prod`). A registration may be stale
+---if its server has since exited, so callers should try each in order.
+---
+---@return opencode.server.discovery.Registration[]
+function M.registrations()
+  local registrations = {}
+  for _, entry in ipairs(M.scan().registrations) do
+    table.insert(registrations, {
+      url = entry.url,
+      password = entry.password,
+      pid = entry.pid,
+      version = entry.version,
+    })
+  end
   return registrations
 end
 
@@ -74,7 +128,7 @@ function M.find()
   local Promise = require("opencode.promise")
 
   -- Try each registration in turn; a newer one may be left behind by an exited server
-  local registrations = M.registrations()
+  local registrations = M.scan().registrations
   local function try(i)
     local registration = registrations[i]
     return require("opencode.server").new(registration.url, registration.password):catch(function(err)
