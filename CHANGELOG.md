@@ -1,5 +1,43 @@
 # Changelog
 
+## [2.0.0](https://github.com/nickjvandyke/opencode.nvim/compare/v1.0.2...v2.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove legacy surface
+* migrate to OpenCode v2
+
+### Features
+
+* **editor:** add IDE WebSocket server and mention bridge ([@nickjvandyke](https://github.com/nickjvandyke)) ([74ae4af](https://github.com/nickjvandyke/opencode.nvim/commit/74ae4afc5dda447d19c2abf0cb54df1633468319))
+* **health:** add editor, registration, and connection diagnostics ([@nickjvandyke](https://github.com/nickjvandyke)) ([171a7af](https://github.com/nickjvandyke/opencode.nvim/commit/171a7afef0aafe6299383286a9cde8fae9b14297))
+* migrate to OpenCode v2 ([@nickjvandyke](https://github.com/nickjvandyke)) ([d512228](https://github.com/nickjvandyke/opencode.nvim/commit/d5122284835d88ff47197863722ee6f89b1a001f))
+* **quickfix:** populate per-turn hunk list ([@nickjvandyke](https://github.com/nickjvandyke)) ([0bc99b7](https://github.com/nickjvandyke/opencode.nvim/commit/0bc99b77964407cefeb19a7f1df23f452c335cc1))
+* **server:** add KnownEvent union and EventPayload ([@nickjvandyke](https://github.com/nickjvandyke)) ([d035718](https://github.com/nickjvandyke/opencode.nvim/commit/d03571811c49c0e09a49f5985a6193948c6c16be))
+* **server:** attach scoped SSE on initialize with bounded retries ([@nickjvandyke](https://github.com/nickjvandyke)) ([aef06f7](https://github.com/nickjvandyke/opencode.nvim/commit/aef06f737f02f5a661581caa9c5055d4739bc632))
+* **statusline:** track per-session status by priority ([@nickjvandyke](https://github.com/nickjvandyke)) ([0869f4d](https://github.com/nickjvandyke/opencode.nvim/commit/0869f4df9823efe3ec79371af6613d36feacb318))
+
+
+### Bug Fixes
+
+* **context:** capture editor context before server start loses it ([#351](https://github.com/nickjvandyke/opencode.nvim/issues/351)) ([@george-tk](https://github.com/george-tk)) ([ba6ba8e](https://github.com/nickjvandyke/opencode.nvim/commit/ba6ba8efe67da891499e34901f568281f2d861fd))
+* **health:** handle invalid optional registration metadata ([@nickjvandyke](https://github.com/nickjvandyke)) ([c944a69](https://github.com/nickjvandyke/opencode.nvim/commit/c944a699f88c02e6025b1caf275b111595ec19ff))
+* **health:** remove false warnings and version gaps ([@nickjvandyke](https://github.com/nickjvandyke)) ([d48aa8c](https://github.com/nickjvandyke/opencode.nvim/commit/d48aa8ccb0110efbb8f9bcb553215d8bde61cb71))
+* **promise:** ignore repeated settlement ([@nickjvandyke](https://github.com/nickjvandyke)) ([ed74fbb](https://github.com/nickjvandyke/opencode.nvim/commit/ed74fbbd9c79d5ee5515cdbccaefe2c8e984c2ac))
+* **promise:** reject when the executor throws ([@nickjvandyke](https://github.com/nickjvandyke)) ([beef433](https://github.com/nickjvandyke/opencode.nvim/commit/beef43384055821ca9f0665c2528906edf977aaf))
+* **promise:** run finally callback once when it throws ([@nickjvandyke](https://github.com/nickjvandyke)) ([672a18f](https://github.com/nickjvandyke/opencode.nvim/commit/672a18fb16af572e46a33d17c15df218b10fcf20))
+* **reload:** warn once when autoread is off ([@nickjvandyke](https://github.com/nickjvandyke)) ([27d83db](https://github.com/nickjvandyke/opencode.nvim/commit/27d83db3018fe8dd1c4d185f778e25125fc8920a))
+* **server:** discover channel-suffixed service registrations ([#338](https://github.com/nickjvandyke/opencode.nvim/issues/338)) ([@taekop](https://github.com/taekop)) ([dccbd55](https://github.com/nickjvandyke/opencode.nvim/commit/dccbd5561abe80c1bcff61ec0826417c16ae14ed))
+* **server:** heartbeat deadline shorter than heartbeat interval ([#340](https://github.com/nickjvandyke/opencode.nvim/issues/340)) ([@vilari-mickopf](https://github.com/vilari-mickopf)) ([4d3580a](https://github.com/nickjvandyke/opencode.nvim/commit/4d3580a0ebb060cfdd41fa93784a046706a728cf))
+* **server:** send x-opencode-directory: nvim-cwd on every request ([#239](https://github.com/nickjvandyke/opencode.nvim/issues/239)) ([@juanperi](https://github.com/juanperi)) ([71fb506](https://github.com/nickjvandyke/opencode.nvim/commit/71fb506ef1898048bc548668f31f495ad6c29453))
+* **server:** unclosed timer when connecting to server fails ([@nickjvandyke](https://github.com/nickjvandyke)) ([f8e8cf0](https://github.com/nickjvandyke/opencode.nvim/commit/f8e8cf02be7340489df1b67b518ce2842c65520f))
+
+
+### Code Refactoring
+
+* remove legacy surface ([@nickjvandyke](https://github.com/nickjvandyke)) ([f123e9b](https://github.com/nickjvandyke/opencode.nvim/commit/f123e9b10d1439fb293939922cf53f267d6ed599))
+
 ## [1.0.2](https://github.com/nickjvandyke/opencode.nvim/compare/v1.0.1...v1.0.2) (2026-09-14)
 
 
