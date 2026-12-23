@@ -27,7 +27,7 @@ vim.g.opencode_opts = {
 }
 
 -- Recommended/example keymaps
-vim.keymap.set("n",          "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
+vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
 vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
 ```
 
@@ -68,7 +68,7 @@ require("opencode").mention(path)           -- whole file
 require("opencode").mention(path, from, to) -- explicit line range
 ```
 
-Mentions read files from disk, so save new or modified buffers first.
+Mentions read files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
 
 ### Reload
 
@@ -128,7 +128,7 @@ vim.api.nvim_create_autocmd("User", {
 ```
 
 > [!NOTE]
-> Events are scoped to Neovim's current checkout. Payloads follow OpenCode's schema and may change between its releases.
+> Events are scoped to Neovim's current project. Payloads follow OpenCode's schema and may change between its releases.
 
 ## 🧩 Recipes
 

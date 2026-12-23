@@ -19,14 +19,11 @@ end
 ---Mention the lines covered by an operator motion or visual range.
 ---
 ---```lua
----vim.keymap.set({ "n", "x" }, "go", require("opencode").operator, { expr = true })
----vim.keymap.set("n", "goo", function()
----  return require("opencode").operator() .. "_"
----end, { expr = true })
+---vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
+---vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
 ---```
 ---
----Returns `"g@"` for an expression mapping; supports dot-repeat.
----@return string
+---@return string `"g@"` for an expression mapping; supports dot-repeat.
 function M.operator()
   _G.opencode_mention_operator = function(_kind) ---@param _kind "char" | "line" | "block"
     local buf = vim.api.nvim_get_current_buf()
