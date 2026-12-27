@@ -259,6 +259,20 @@ T["reports exhausted retries as a warning with the last error"] = function()
   eq(warns[1].advice, { "Reconnect the TUI or resume Neovim to retry." })
 end
 
+T["reports the IDE lock file poll interval while no TUI is connected"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    return health_test.run()
+  end)()]=])
+  local found = false
+  for _, entry in ipairs(by_kind(entries, "info")) do
+    if entry.msg == "No TUI client connected yet; OpenCode checks the IDE lock file about every 10 seconds." then
+      found = true
+    end
+  end
+  assert(found, "expected the lock file poll interval message")
+end
+
 T["reports an editor server that has not started yet"] = function()
   local entries = child.lua_get([=[(function()
     health_test.setup()

@@ -207,6 +207,9 @@ function M.check()
         "Check `:messages` for lock file errors.",
       })
     end
+    if clients == 0 then
+      vim.health.info("No TUI client connected yet; OpenCode checks the IDE lock file about every 10 seconds.")
+    end
   elseif editor_status.listening then
     vim.health.info("Editor WebSocket server is starting.")
   elseif not editor_status.attempted then
