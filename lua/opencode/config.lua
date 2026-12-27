@@ -1,5 +1,5 @@
 ---@class opencode.ReloadOpts
----@field enabled? boolean Reload buffers edited by OpenCode in real-time. Defaults to `true`.
+---@field enabled? boolean Reload buffers when OpenCode edits their files. Defaults to `true`.
 
 ---@class opencode.QuickfixOpts
 ---@field enabled? boolean Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes. Defaults to `true`.

@@ -23,10 +23,18 @@ vim.pack.add({
 
 ---@type opencode.Opts
 vim.g.opencode_opts = {
-  -- Your configuration, if any; goto definition on the type for details
+  -- Default configuration; override only what you change.
+  reload = {
+    enabled = true,
+  },
+  quickfix = {
+    enabled = true,
+    open = "first",
+  },
 }
 
--- Recommended/example keymaps
+-- Recommended keymaps.
+-- See Features section for additional recipes.
 vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
 vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
 ```
@@ -40,10 +48,18 @@ vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operat
   config = function()
     ---@type opencode.Opts
     vim.g.opencode_opts = {
-      -- Your configuration, if any; goto definition on the type for details
+      -- Default configuration; override only what you change.
+      reload = {
+        enabled = true,
+      },
+      quickfix = {
+        enabled = true,
+        open = "first",
+      },
     }
 
-    -- Recommended/example keymaps
+    -- Recommended keymaps.
+    -- See Features section for additional recipes.
     vim.keymap.set("n",          "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
     vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
   end,
@@ -57,7 +73,7 @@ vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operat
 
 ## ✨ Features
 
-Start Neovim and `opencode` in the same project; `opencode.nvim` connects after a short delay.
+Start Neovim and `opencode` in the same project; OpenCode and `opencode.nvim` connect after a short delay.
 
 ### Mention
 
@@ -68,7 +84,7 @@ require("opencode").mention(path)           -- whole file
 require("opencode").mention(path, from, to) -- explicit line range
 ```
 
-Mentions read files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
+OpenCode reads mentioned files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
 
 <details>
 <summary>Mention the current file with a keymap</summary>
