@@ -147,7 +147,40 @@ end, { desc = "Mention current file to OpenCode" })
 </details>
 
 <details>
-<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (TUI toggle)</summary>
+<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/picker.md">snacks.picker</a> (mention selected items)</summary>
+
+```lua
+require("snacks").setup({
+  picker = {
+    win = {
+      input = {
+        keys = {
+          ["<a-o>"] = { "opencode_mention", mode = { "n", "i" } },
+        },
+      },
+    },
+    actions = {
+      opencode_mention = function(picker) ---@param picker snacks.Picker
+        for _, item in ipairs(picker:selected({ fallback = true })) do
+          if item.file then
+            local from = item.pos and item.pos[1]
+            if from then
+              require("opencode").mention(item.file, from, (item.end_pos and item.end_pos[1]) or from)
+            else
+              require("opencode").mention(item.file)
+            end
+          end
+        end
+      end,
+    },
+  },
+})
+```
+
+</details>
+
+<details>
+<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (embedded TUI toggle)</summary>
 
 ```lua
 local opencode_cmd = "opencode"
