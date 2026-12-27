@@ -77,12 +77,7 @@ Start Neovim and `opencode` in the same project; OpenCode and `opencode.nvim` co
 
 ### Mention
 
-With the recommended keymaps, <kbd>g</kbd><kbd>o</kbd>{motion}, <kbd>g</kbd><kbd>o</kbd><kbd>o</kbd>, and <kbd>g</kbd><kbd>o</kbd> in visual mode mention those lines in the OpenCode prompt. For explicit locations:
-
-```lua
-require("opencode").mention(path)           -- whole file
-require("opencode").mention(path, from, to) -- explicit line range
-```
+The recommended keymaps use `require("opencode").operator()` to mention the lines of a motion or visual range: <kbd>g</kbd><kbd>o</kbd>{motion}, <kbd>g</kbd><kbd>o</kbd><kbd>o</kbd> in normal mode, and <kbd>g</kbd><kbd>o</kbd> in visual mode. To mention a file or optional 1-based line range directly, call `require("opencode").mention(path, from, to)`.
 
 OpenCode reads mentioned files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
 
@@ -135,7 +130,7 @@ require("snacks").setup({
 
 ### Reload
 
-Unmodified buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
+Buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
 
 ### Quickfix
 
