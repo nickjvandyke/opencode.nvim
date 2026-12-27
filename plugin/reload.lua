@@ -22,5 +22,5 @@ vim.api.nvim_create_autocmd("User", {
       vim.cmd("checktime")
     end)
   end,
-  desc = "Reload buffers edited by OpenCode",
+  desc = "Reload unmodified buffers edited by OpenCode",
 })

@@ -130,7 +130,7 @@ require("snacks").setup({
 
 ### Reload
 
-Buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
+Unmodified buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
 
 ### Quickfix
 

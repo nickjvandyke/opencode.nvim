@@ -1,12 +1,12 @@
 ---@class opencode.ReloadOpts
----@field enabled? boolean Reload buffers when OpenCode edits their files. Defaults to `true`.
+---@field enabled? boolean Reload unmodified buffers when OpenCode edits their files. Defaults to `true`.
 
 ---@class opencode.QuickfixOpts
 ---@field enabled? boolean Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes. Defaults to `true`.
 ---@field open? "first" | "always" | "never" Open the quickfix window on finished turns. `"first"` (default) opens it once per Neovim session; `"always"` opens it on every turn; `"never"` leaves it closed.
 
 ---@class opencode.Opts
----@field reload? opencode.ReloadOpts Reload buffers edited by OpenCode in real-time.
+---@field reload? opencode.ReloadOpts Reload unmodified buffers when OpenCode edits their files.
 ---@field quickfix? opencode.QuickfixOpts Populate an `"OpenCode (turn HH:MM:SS)"` quickfix list with one item per edited hunk when a turn finishes.
 
 ---Your opencode.nvim configuration.
