@@ -70,68 +70,6 @@ require("opencode").mention(path, from, to) -- explicit line range
 
 Mentions read files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
 
-### Reload
-
-Unmodified buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
-
-### Quickfix
-
-After a turn with reviewable edits, `opencode.nvim` creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per edited hunk. Navigate hunks with <kbd>]</kbd><kbd>q</kbd>/<kbd>[</kbd><kbd>q</kbd> or `:copen`, and inspect changes with your preferred diff plugin. Browse older turns with `:colder`, `:cnewer`, and `:chistory`.
-
-Disable the lists with `vim.g.opencode_opts.quickfix.enabled = false`. Control the quickfix window with `vim.g.opencode_opts.quickfix.open`.
-
-### Statusline
-
-`require("opencode").statusline()` returns the connection and session status.
-
-<details>
-<summary><a href="https://github.com/nvim-lualine/lualine.nvim">lualine.nvim</a></summary>
-
-```lua
-require("lualine").setup({
-  sections = {
-    lualine_z = {
-      {
-        -- Show the OpenCode connection and session status
-        require("opencode").statusline,
-      },
-    },
-  },
-})
-```
-
-</details>
-
-### Events
-
-OpenCode's Server-Sent-Events are forwarded as `OpencodeEvent` autocmds:
-
-```lua
--- Handle OpenCode events
-vim.api.nvim_create_autocmd("User", {
-  pattern = "OpencodeEvent:*", -- Optionally filter event types
-  callback = function(args)
-    ---@type opencode.server.EventPayload
-    local payload = args.data
-    local event = payload.event
-
-    -- See the available event types and their data
-    vim.notify(vim.inspect(event))
-    -- Do something useful
-    if event.type == "session.execution.succeeded" then
-      -- Narrow only inside a known-event guard
-      ---@cast event opencode.server.KnownEvent
-      vim.notify("OpenCode finished: " .. event.data.sessionID)
-    end
-  end,
-})
-```
-
-> [!NOTE]
-> Events are scoped to Neovim's current project. Payloads follow OpenCode's schema and may change between its releases.
-
-## 🧩 Recipes
-
 <details>
 <summary>Mention the current file with a keymap</summary>
 
@@ -179,8 +117,67 @@ require("snacks").setup({
 
 </details>
 
+### Reload
+
+Unmodified buffers reload when OpenCode edits their files. This depends on `vim.o.autoread` (enabled by default in Neovim 0.13+). Disable with `vim.g.opencode_opts.reload.enabled = false`.
+
+### Quickfix
+
+After a turn with reviewable edits, `opencode.nvim` creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per edited hunk. Navigate hunks with <kbd>]</kbd><kbd>q</kbd>/<kbd>[</kbd><kbd>q</kbd> or `:copen`, and inspect changes with your preferred diff plugin. Browse older turns with `:colder`, `:cnewer`, and `:chistory`.
+
+Disable the lists with `vim.g.opencode_opts.quickfix.enabled = false`. Control the quickfix window with `vim.g.opencode_opts.quickfix.open`.
+
+### Statusline
+
+`require("opencode").statusline()` returns the connection and session status.
+
 <details>
-<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (embedded TUI toggle)</summary>
+<summary><a href="https://github.com/nvim-lualine/lualine.nvim">lualine.nvim</a> (statusline)</summary>
+
+```lua
+require("lualine").setup({
+  sections = {
+    lualine_z = {
+      {
+        require("opencode").statusline,
+      },
+    },
+  },
+})
+```
+
+</details>
+
+### Events
+
+OpenCode's Server-Sent-Events are forwarded as `OpencodeEvent` autocmds:
+
+```lua
+-- Handle OpenCode events
+vim.api.nvim_create_autocmd("User", {
+  pattern = "OpencodeEvent:*", -- Optionally filter event types
+  callback = function(args)
+    ---@type opencode.server.EventPayload
+    local payload = args.data
+    local event = payload.event
+
+    -- See the available event types and their data
+    vim.notify(vim.inspect(event))
+    -- Do something useful
+    if event.type == "session.execution.succeeded" then
+      -- Narrow only inside a known-event guard
+      ---@cast event opencode.server.KnownEvent
+      vim.notify("OpenCode finished: " .. event.data.sessionID)
+    end
+  end,
+})
+```
+
+> [!NOTE]
+> Events are scoped to Neovim's current project. Payloads follow OpenCode's schema and may change between its releases.
+
+<details>
+<summary><a href="https://github.com/folke/snacks.nvim/blob/main/docs/terminal.md">snacks.terminal</a> (show an embedded TUI when a turn starts)</summary>
 
 ```lua
 local opencode_cmd = "opencode"
@@ -197,7 +194,6 @@ vim.keymap.set({ "n", "t" }, "<C-.>", function()
   require("snacks.terminal").toggle(opencode_cmd, snacks_terminal_opts)
 end, { desc = "Toggle OpenCode" })
 
--- Optionally show the terminal when OpenCode starts executing
 vim.api.nvim_create_autocmd("User", {
   pattern = { "OpencodeEvent:session.execution.started" },
   callback = function()
