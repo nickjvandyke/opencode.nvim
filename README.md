@@ -1,12 +1,6 @@
 # opencode.nvim
 
-Neovim plugin that bridges Neovim and [OpenCode](https://opencode.ai/) with standard editor primitives.
-
-## ⭐ Motivation
-
-Many developers now spend most of their time in agentic CLIs like OpenCode, turning to Neovim to explore code, pinpoint context, and review changes. `opencode.nvim` is built for that workflow: send exact locations from Neovim into OpenCode's prompt, and pull OpenCode's edits back into Neovim's quickfix list for review.
-
-Rather than duplicate OpenCode's input, commands, or diff viewer inside your editor, `opencode.nvim` supplements the TUI with standard Neovim primitives — operators, buffers, and quickfix. Review never blocks a turn: OpenCode does not wait for accept/reject prompts, and edits wait in quickfix until you inspect them. It composes naturally with the diff and navigation tools you already use, so you keep your environment, your config, and your flow.
+Neovim plugin that bridges Neovim and [OpenCode](https://opencode.ai/) with standard editor primitives. Push exact locations to OpenCode using Neovim motions, and pull OpenCode's edits back into Neovim's quickfix list for non-blocking review. It composes with the navigation and diff tools you already use, so you keep your environment, your config, and your flow.
 
 Hand-crafted, artisanal code stays first-class, whether for the result or for the love of the game.
 
