@@ -21,9 +21,9 @@ vim.pack.add({
   { src = "https://github.com/nickjvandyke/opencode.nvim" },
 })
 
+---Default configuration; override only what you change.
 ---@type opencode.Opts
 vim.g.opencode_opts = {
-  -- Default configuration; override only what you change.
   reload = {
     enabled = true,
   },
@@ -35,8 +35,8 @@ vim.g.opencode_opts = {
 
 -- Recommended keymaps.
 -- See Features section for additional recipes.
-vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
-vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
+vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",  expr = true })
+vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention range to OpenCode", expr = true })
 ```
 
 <details>
@@ -46,9 +46,9 @@ vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operat
 {
   "nickjvandyke/opencode.nvim",
   config = function()
+    ---Default configuration; override only what you change.
     ---@type opencode.Opts
     vim.g.opencode_opts = {
-      -- Default configuration; override only what you change.
       reload = {
         enabled = true,
       },
@@ -60,8 +60,8 @@ vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operat
 
     -- Recommended keymaps.
     -- See Features section for additional recipes.
-    vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",   expr = true })
-    vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention motion to OpenCode", expr = true })
+    vim.keymap.set({ "n" },      "goo", function() return require("opencode").operator() .. "_" end, { desc = "Mention line to OpenCode",  expr = true })
+    vim.keymap.set({ "n", "x" }, "go",  function() return require("opencode").operator() end,        { desc = "Mention range to OpenCode", expr = true })
   end,
 }
 ```
@@ -77,13 +77,13 @@ First, start Neovim and `opencode` in the same project; they automatically conne
 
 Then, try the core loop:
 
-1. Mention a line with `goo`, or a motion with `go{motion}`.
+1. Mention a line with `goo`, a visual selection with `go`, or a motion with `go{motion}` (when using the recommended keymaps).
 2. Prompt OpenCode in its TUI.
-3. Review the turn: unmodified buffers reload, and `]q` jumps between hunks in quickfix.
+3. Review the turn: unmodified buffers reload, and `]q`/`[q` jumps between hunks in quickfix.
 
 ### Mention
 
-The recommended keymaps use `require("opencode").operator()` to mention the lines of a motion or visual range: <kbd>g</kbd><kbd>o</kbd>{motion}, <kbd>g</kbd><kbd>o</kbd><kbd>o</kbd> in normal mode, and <kbd>g</kbd><kbd>o</kbd> in visual mode. The `go` keymaps override Neovim's built-in `go` (byte count); remap them if you use it. To mention a file or optional 1-based line range directly, call `require("opencode").mention(path, from, to)`.
+The recommended keymaps use `require("opencode").operator()` to mention the lines of a motion or visual selection. To mention a file or optional line range programmatically, call `require("opencode").mention(path, from, to)`.
 
 OpenCode reads mentioned files from disk, so save new or modified buffers first. Each mention goes to every OpenCode TUI connected to the same project.
 
@@ -140,7 +140,7 @@ Unmodified buffers reload when OpenCode edits their files. This depends on `vim.
 
 ### Quickfix
 
-After a turn with reviewable edits, `opencode.nvim` creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per edited hunk. Navigate hunks with <kbd>]</kbd><kbd>q</kbd>/<kbd>[</kbd><kbd>q</kbd> and `:copen`, and browse older turns with `:colder`, `:cnewer`, and `:chistory`. The lists are standard quickfix, so tools like [quicker.nvim](https://github.com/stevearc/quicker.nvim) work with them. Inspect changes with your preferred diff plugin, such as [mini.diff](https://github.com/echasnovski/mini.diff).
+After a turn with reviewable edits, `opencode.nvim` creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per edited hunk. Navigate hunks with `]q`/`[q` and `:copen`, and browse older turns with `:colder`, `:cnewer`, and `:chistory`. The lists are standard quickfix, so tools like [quicker.nvim](https://github.com/stevearc/quicker.nvim) work with them. Inspect changes with your preferred diff plugin, such as [mini.diff](https://github.com/echasnovski/mini.diff).
 
 Disable the lists with `vim.g.opencode_opts.quickfix.enabled = false`. Control the quickfix window with `vim.g.opencode_opts.quickfix.open`: `"first"` (default) opens it on the first turn, `"always"` opens it every turn, and `"never"` leaves it closed.
 
