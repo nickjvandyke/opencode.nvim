@@ -58,31 +58,50 @@ local function finalize_hunk(hunk)
   hunk.item.text = vim.trim(("[+%d -%d] %s"):format(hunk.added, hunk.deleted, preview or ""))
 end
 
+---@class opencode.quickfix.Block
+---@field row integer 0-based new-file row where the block starts
+---@field old string[] deleted lines
+---@field new string[] added lines
+
+---@class opencode.quickfix.Entry
+---@field item opencode.quickfix.HunkItem
+---@field path string
+---@field blocks opencode.quickfix.Block[]
+---@field close? boolean
+
 ---@param diff opencode.server.FileDiffInfo
 ---@param directory string
----@return vim.quickfix.entry[]
-local function diff_items(diff, directory)
-  ---@type vim.quickfix.entry[]
-  local items = {}
+---@return opencode.quickfix.Entry[]
+local function diff_entries(diff, directory)
+  ---@type opencode.quickfix.Entry[]
+  local entries = {}
   if type(diff) ~= "table" or type(diff.file) ~= "string" or diff.file == "" then
-    return items
+    return entries
   end
   if diff.status == "binary" then
-    return items
+    return entries
   end
   local patch = type(diff.patch) == "string" and diff.patch or ""
   if patch == "" or is_binary(patch) then
-    return items
+    return entries
   end
 
   local filename = vim.fs.joinpath(directory, diff.file)
-
   local current = nil
+  local block = nil
+
+  local function flush_block()
+    if current and block and (#block.old > 0 or #block.new > 0) then
+      table.insert(current.entry.blocks, block)
+    end
+    block = nil
+  end
 
   for line in patch:gmatch("[^\r\n]+") do
     local old_count, new_start, new_count, heading = line:match("^@@ %-%d+,?(%d*) %+(%d+),?(%d*) @@(.*)")
     if new_start then
       if current then
+        flush_block()
         finalize_hunk(current)
       end
       local lnum = tonumber(new_start)
@@ -97,9 +116,12 @@ local function diff_items(diff, directory)
           col = 1,
           text = "",
         }
-        table.insert(items, item)
+        ---@type opencode.quickfix.Entry
+        local entry = { item = item, path = filename, blocks = {} }
+        table.insert(entries, entry)
         current = {
           item = item,
+          entry = entry,
           lnum = lnum,
           old_left = old_count == "" and 1 or tonumber(old_count),
           new_left = new_count == "" and 1 or tonumber(new_count),
@@ -115,6 +137,7 @@ local function diff_items(diff, directory)
     elseif current and (current.old_left > 0 or current.new_left > 0) then
       local marker = line:sub(1, 1)
       if marker == " " then
+        flush_block()
         if current.changed and current.preview == nil then
           current.preview = line:sub(2)
         end
@@ -122,17 +145,25 @@ local function diff_items(diff, directory)
         current.old_left = current.old_left - 1
         current.new_left = current.new_left - 1
       elseif marker == "-" then
+        if not block then
+          block = { row = current.lnum - 1, old = {}, new = {} }
+        end
         if not current.changed then
           current.changed = true
           current.item.lnum = current.lnum
         end
+        table.insert(block.old, line:sub(2))
         current.deleted = current.deleted + 1
         current.old_left = current.old_left - 1
       elseif marker == "+" then
+        if not block then
+          block = { row = current.lnum - 1, old = {}, new = {} }
+        end
         if not current.changed then
           current.changed = true
           current.item.lnum = current.lnum
         end
+        table.insert(block.new, line:sub(2))
         if current.preview == nil then
           current.preview = line:sub(2)
         end
@@ -143,9 +174,24 @@ local function diff_items(diff, directory)
     end
   end
   if current then
+    flush_block()
     finalize_hunk(current)
   end
-  return items
+  return entries
+end
+
+---@param diffs opencode.server.FileDiffInfo[]?
+---@param directory string
+---@return opencode.quickfix.Entry[]
+local function build_entries(diffs, directory)
+  ---@type opencode.quickfix.Entry[]
+  local entries = {}
+  for _, diff in ipairs(diffs or {}) do
+    for _, entry in ipairs(diff_entries(diff, directory)) do
+      table.insert(entries, entry)
+    end
+  end
+  return entries
 end
 
 ---Build quickfix items from latest-turn `FileDiffInfo` entries.
@@ -153,12 +199,9 @@ end
 ---@param directory string
 ---@return vim.quickfix.entry[] items
 function M.build_items(diffs, directory)
-  ---@type vim.quickfix.entry[]
   local items = {}
-  for _, diff in ipairs(diffs or {}) do
-    for _, item in ipairs(diff_items(diff, directory)) do
-      table.insert(items, item)
-    end
+  for _, entry in ipairs(build_entries(diffs, directory)) do
+    table.insert(items, entry.item)
   end
   return items
 end
@@ -204,13 +247,32 @@ end
 ---@param directory string
 ---@return integer hunk_count
 function M.populate(diffs, directory)
-  local items = M.build_items(diffs, directory)
-  if #items == 0 then
+  local entries = build_entries(diffs, directory)
+  if #entries == 0 then
     return 0
   end
+  local hunk_count = #entries
+  local qf_opts = require("opencode.config").opts.quickfix or {}
+  if qf_opts.close_entry then
+    table.insert(entries, {
+      close = true,
+      path = "",
+      blocks = {},
+      item = { filename = "", lnum = 0, col = 0, text = "Close quickfix" },
+    })
+  end
+  local items = {}
+  for _, entry in ipairs(entries) do
+    table.insert(items, entry.item)
+  end
+  local highlight = require("opencode.quickfix_highlight")
+  highlight.setup()
   vim.fn.setqflist({}, " ", { nr = "$", title = turn_title(), items = items })
+  local id = vim.fn.getqflist({ id = 0 }).id or 0
+  highlight.on_populate(id, entries)
   open_quickfix_window()
-  return #items
+  highlight.on_open()
+  return hunk_count
 end
 
 local TERMINAL_EVENTS = {

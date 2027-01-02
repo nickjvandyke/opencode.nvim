@@ -860,4 +860,198 @@ T["plugin listens only for terminal execution events"] = function()
   })
 end
 
+T["previews and highlights hunks under the quickfix cursor with a fitted bordered window"] = function()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  MiniTest.finally(function()
+    pcall(vim.fn.delete, dir, "rf")
+  end)
+  local path = vim.fs.joinpath(dir, "sample.txt")
+  local lines = {}
+  for i = 1, 60 do
+    if i == 1 then
+      lines[i] = "line1new"
+    elseif i == 45 then
+      lines[i] = "line45new token"
+    else
+      lines[i] = "line" .. i
+    end
+  end
+  vim.fn.writefile(lines, path)
+  child.lua(
+    [=[
+    local path = ...
+    local qf = require("opencode.config").opts.quickfix
+    qf.highlight = true
+    qf.height = "fit"
+    qf.border = true
+    qf.close_entry = true
+    qf.keymap_hint = true
+    vim.g.mapleader = " "
+    vim.keymap.set("n", "<leader>oq", function() end, { desc = "Toggle OpenCode quickfix window" })
+    vim.cmd("edit " .. path)
+    _G.hl_buf = vim.api.nvim_get_current_buf()
+    _G.hl_file_win = vim.api.nvim_get_current_win()
+  ]=],
+    { path }
+  )
+  local patch = table.concat({
+    "@@ -1,1 +1,1 @@",
+    "-line1old",
+    "+line1new",
+    "@@ -45,1 +45,1 @@",
+    "-line45old",
+    "+line45new token",
+  }, "\n") .. "\n"
+  eq(populate({ { file = "sample.txt", patch = patch, status = "modified" } }, dir), 2)
+  local info = child.lua_get([=[(function()
+    local qf_win = vim.fn.getqflist({ winid = 1 }).winid
+    local function marks(ns)
+      return #vim.api.nvim_buf_get_extmarks(_G.hl_buf, vim.api.nvim_get_namespaces()[ns], 0, -1, { details = true })
+    end
+    local out = {
+      count = #vim.fn.getqflist({ items = 1 }).items,
+      height = vim.fn.getwininfo(qf_win)[1].height,
+      wrap = vim.wo[qf_win].wrap,
+      winbar = vim.wo[qf_win].winbar,
+      preview_before = marks("opencode_diff_preview"),
+    }
+    vim.api.nvim_set_current_win(qf_win)
+    vim.api.nvim_win_set_cursor(qf_win, { 2, 0 })
+    vim.cmd("doautocmd CursorMoved")
+    out.cursor = vim.api.nvim_win_get_cursor(_G.hl_file_win)
+    out.topline = vim.fn.line("w0", _G.hl_file_win)
+    out.botline = vim.fn.line("w$", _G.hl_file_win)
+    out.preview_after = marks("opencode_diff_preview")
+    out.inline = false
+    for _, mark in ipairs(
+      vim.api.nvim_buf_get_extmarks(
+        _G.hl_buf,
+        vim.api.nvim_get_namespaces().opencode_diff_preview,
+        0,
+        -1,
+        { details = true }
+      )
+    ) do
+      if mark[4].hl_group == "OpencodeDiffAddedInline" then
+        out.inline = true
+      end
+    end
+    vim.api.nvim_win_set_cursor(qf_win, { 3, 0 })
+    vim.cmd("doautocmd CursorMoved")
+    out.preview_sentinel = marks("opencode_diff_preview")
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+    out.qf_closed = vim.fn.getqflist({ winid = 1 }).winid == 0
+    return out
+  end)()]=])
+  eq(info.count, 3)
+  eq(info.height, 3)
+  eq(info.wrap, false)
+  assert(info.winbar:find("OpenCode (turn ", 1, true), info.winbar)
+  assert(info.winbar:find("<leader>oq toggle", 1, true), info.winbar)
+  assert(info.preview_before > 0)
+  eq(info.cursor[1], 45)
+  assert(info.topline <= 45 and info.botline >= 45)
+  assert(info.preview_after > 0 and info.inline)
+  eq(info.preview_sentinel, 0)
+  eq(info.qf_closed, true)
+end
+
+T["quickfix presentation options disable border, keymap hint, close entry, and highlighting"] = function()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  MiniTest.finally(function()
+    pcall(vim.fn.delete, dir, "rf")
+  end)
+  local path = vim.fs.joinpath(dir, "a.lua")
+  vim.fn.writefile({ "line1", "line2", "line3" }, path)
+  child.lua(
+    [=[
+    local path = ...
+    local qf = require("opencode.config").opts.quickfix
+    qf.highlight = false
+    qf.height = 5
+    qf.border = false
+    qf.close_entry = false
+    qf.keymap_hint = false
+    vim.cmd("edit " .. path)
+    _G.hl_buf = vim.api.nvim_get_current_buf()
+    _G.hl_file_win = vim.api.nvim_get_current_win()
+  ]=],
+    { path }
+  )
+  eq(
+    populate({ { file = "a.lua", patch = "@@ -2 +2 @@\n", additions = 1, deletions = 1, status = "modified" } }, dir),
+    1
+  )
+  local info = child.lua_get([=[(function()
+    local qf_win = vim.fn.getqflist({ winid = 1 }).winid
+    local function marks(ns)
+      return #vim.api.nvim_buf_get_extmarks(_G.hl_buf, vim.api.nvim_get_namespaces()[ns], 0, -1, {})
+    end
+    local out = {
+      count = #vim.fn.getqflist({ items = 1 }).items,
+      height = vim.api.nvim_win_get_height(qf_win),
+      winbar = vim.wo[qf_win].winbar,
+      winhighlight = vim.wo[qf_win].winhighlight,
+      preview = marks("opencode_diff_preview"),
+    }
+    vim.api.nvim_set_current_win(qf_win)
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+    out.cursor = vim.api.nvim_win_get_cursor(_G.hl_file_win)[1]
+    out.selected = marks("opencode_diff")
+    return out
+  end)()]=])
+  eq(info.count, 1)
+  eq(info.height, 5)
+  eq(info.winbar, "")
+  eq(info.winhighlight, "")
+  eq(info.preview, 0)
+  eq(info.cursor, 2)
+  eq(info.selected, 0)
+end
+
+T["empty turn preserves highlights from a committed hunk"] = function()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  MiniTest.finally(function()
+    pcall(vim.fn.delete, dir, "rf")
+  end)
+  local path = vim.fs.joinpath(dir, "a.lua")
+  vim.fn.writefile({ "line1", "line2", "line3" }, path)
+  child.lua(
+    [=[
+    local path = ...
+    local qf = require("opencode.config").opts.quickfix
+    qf.highlight = true
+    qf.height = "fit"
+    qf.border = true
+    qf.close_entry = false
+    vim.cmd("edit " .. path)
+    _G.hl_buf = vim.api.nvim_get_current_buf()
+    _G.hl_file_win = vim.api.nvim_get_current_win()
+  ]=],
+    { path }
+  )
+  local diffs = {
+    { file = "a.lua", patch = "@@ -2 +2 @@\n-old\n+new\n", additions = 1, deletions = 1, status = "modified" },
+  }
+  eq(populate(diffs, dir), 1)
+  eq(populate({}, dir), 0)
+  local count = child.lua_get([=[(function()
+    local qf_win = vim.fn.getqflist({ winid = 1 }).winid
+    vim.api.nvim_set_current_win(qf_win)
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+    local ns = vim.api.nvim_get_namespaces().opencode_diff
+    return #vim.api.nvim_buf_get_extmarks(_G.hl_buf, ns, 0, -1, {})
+  end)()]=])
+  assert(count > 0)
+  eq(populate({}, dir), 0)
+  local after = child.lua_get([=[(function()
+    local ns = vim.api.nvim_get_namespaces().opencode_diff
+    return #vim.api.nvim_buf_get_extmarks(_G.hl_buf, ns, 0, -1, {})
+  end)()]=])
+  eq(after, count)
+end
+
 return T
