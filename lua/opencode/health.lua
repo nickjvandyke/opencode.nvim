@@ -91,6 +91,25 @@ local function validate_options(opts, reload, quickfix)
         { 'Set it to one of `"first"`, `"always"`, or `"never"`.' }
       )
     end
+    for _, key in ipairs({ "highlight", "border", "close_entry", "keymap_hint" }) do
+      if quickfix[key] ~= nil and type(quickfix[key]) ~= "boolean" then
+        vim.health.warn(
+          "`vim.g.opencode_opts.quickfix." .. key .. "` must be a boolean, got `" .. type(quickfix[key]) .. "`.",
+          { "Set it to `true` or `false`." }
+        )
+      end
+    end
+    if quickfix.height ~= nil and quickfix.height ~= "fit" and quickfix.height ~= false then
+      local height = quickfix.height
+      if type(height) ~= "number" or height < 1 or height ~= math.floor(height) then
+        vim.health.warn(
+          '`vim.g.opencode_opts.quickfix.height` must be `"fit"` or a positive integer, got `'
+            .. tostring(height)
+            .. "`.",
+          { 'Set it to `"fit"` or a positive integer.' }
+        )
+      end
+    end
   end
 end
 

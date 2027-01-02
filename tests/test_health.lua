@@ -161,6 +161,28 @@ T["warns on invalid option values"] = function()
   assert(warns[3].msg:find("quickfix.open` must be", 1, true), warns[3].msg)
 end
 
+T["warns on invalid quickfix presentation options"] = function()
+  local entries = child.lua_get([=[(function()
+    health_test.setup()
+    vim.g.opencode_opts = {
+      reload = { enabled = true },
+      quickfix = {
+        enabled = true,
+        open = "first",
+        highlight = "yes",
+        height = 0,
+        border = "yes",
+        close_entry = 1,
+        keymap_hint = "no",
+      },
+    }
+    health_test.opts = vim.deepcopy(vim.g.opencode_opts)
+    return health_test.run()
+  end)()]=])
+  local warns = by_kind(entries, "warn")
+  eq(#warns, 5)
+end
+
 T["accepts Neovim prerelease builds at the minimum minor version"] = function()
   local entries = child.lua_get([=[(function()
     health_test.setup()

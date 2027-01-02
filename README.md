@@ -24,6 +24,11 @@ vim.g.opencode_opts = {
   quickfix = {
     enabled = true,
     open = "first",
+    highlight = true,
+    height = false,
+    border = false,
+    close_entry = false,
+    keymap_hint = false,
   },
 }
 
@@ -137,6 +142,20 @@ Unmodified buffers reload when OpenCode edits their files. This depends on `vim.
 After a turn with reviewable edits, `opencode.nvim` creates a new `OpenCode (turn HH:MM:SS)` quickfix list with one entry per edited hunk. Navigate hunks with `]q`/`[q` and `:copen`, and browse older turns with `:colder`, `:cnewer`, and `:chistory`. The lists are standard quickfix, so tools like [quicker.nvim](https://github.com/stevearc/quicker.nvim) work with them. Inspect changes with your preferred diff plugin, such as [mini.diff](https://github.com/echasnovski/mini.diff).
 
 Disable the lists with `vim.g.opencode_opts.quickfix.enabled = false`. Control the quickfix window with `vim.g.opencode_opts.quickfix.open`: `"first"` (default) opens it on the first turn, `"always"` opens it every turn, and `"never"` leaves it closed.
+
+Jumping to a hunk previews and highlights it in the buffer (added lines green, deleted lines red virtual lines, changed characters emphasized) and reveals off-screen hunks. Select with `<CR>` in the quickfix window to keep the highlight while reviewing. This and the window presentation can be tuned:
+
+```lua
+vim.g.opencode_opts = {
+  quickfix = {
+    highlight = true, -- preview and highlight hunks
+    height = false, -- false = Neovim default, "fit" = fit list up to 10 entries, or fixed integer
+    border = false, -- bordered title bar with the turn time
+    keymap_hint = false, -- show the detected quickfix toggle mapping in the border
+    close_entry = false, -- append a final entry that closes the quickfix window
+  },
+}
+```
 
 ### Statusline
 
