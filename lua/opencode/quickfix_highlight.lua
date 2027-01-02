@@ -410,16 +410,21 @@ resize_qf_window = function(list_id)
   if not win or sized_qf[win] == list_id then
     return
   end
-  sized_qf[win] = list_id
   local opts = qf_opts()
-  local desired
   local height = opts.height
+  if height == nil or height == false then
+    return
+  end
+  local desired
   if type(height) == "number" then
     desired = math.max(1, math.floor(height))
-  else
+  elseif height == "fit" then
     local extra = opts.border ~= false and 1 or 0
     desired = math.max(1, math.min(#meta, 10)) + extra
+  else
+    return
   end
+  sized_qf[win] = list_id
   if api.nvim_win_get_height(win) ~= desired then
     set_win_height(win, desired)
   end

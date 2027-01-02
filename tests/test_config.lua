@@ -32,10 +32,10 @@ T["defaults apply when vim.g.opencode_opts is unset"] = function()
   eq(result.quickfix_enabled, true)
   eq(result.quickfix_open, "first")
   eq(result.quickfix_highlight, true)
-  eq(result.quickfix_height, "fit")
-  eq(result.quickfix_border, true)
+  eq(result.quickfix_height, false)
+  eq(result.quickfix_border, false)
   eq(result.quickfix_close_entry, false)
-  eq(result.quickfix_keymap_hint, true)
+  eq(result.quickfix_keymap_hint, false)
 end
 
 T["deep-merges user options over defaults"] = function()
@@ -56,7 +56,7 @@ T["deep-merges user options over defaults"] = function()
   eq(result.reload, false)
   eq(result.quickfix_enabled, true)
   eq(result.quickfix_open, "never")
-  eq(result.quickfix_border, true)
+  eq(result.quickfix_border, false)
 end
 
 return T

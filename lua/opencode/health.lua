@@ -99,7 +99,7 @@ local function validate_options(opts, reload, quickfix)
         )
       end
     end
-    if quickfix.height ~= nil and quickfix.height ~= "fit" then
+    if quickfix.height ~= nil and quickfix.height ~= "fit" and quickfix.height ~= false then
       local height = quickfix.height
       if type(height) ~= "number" or height < 1 or height ~= math.floor(height) then
         vim.health.warn(

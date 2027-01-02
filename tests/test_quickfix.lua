@@ -1011,6 +1011,44 @@ T["quickfix presentation options disable border, keymap hint, close entry, and h
   eq(info.selected, 0)
 end
 
+T["default height leaves quickfix window size and wrapping alone"] = function()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  MiniTest.finally(function()
+    pcall(vim.fn.delete, dir, "rf")
+  end)
+  local path = vim.fs.joinpath(dir, "a.lua")
+  vim.fn.writefile({ "line1", "line2" }, path)
+  child.lua(
+    [=[
+    local path = ...
+    local qf = require("opencode.config").opts.quickfix
+    qf.highlight = true
+    qf.height = false
+    qf.border = false
+    qf.close_entry = false
+    qf.keymap_hint = false
+    vim.cmd("edit " .. path)
+  ]=],
+    { path }
+  )
+  eq(
+    populate({ { file = "a.lua", patch = "@@ -1 +1 @@\n", additions = 1, deletions = 1, status = "modified" } }, dir),
+    1
+  )
+  local info = child.lua_get([=[(function()
+    local qf_win = vim.fn.getqflist({ winid = 1 }).winid
+    return {
+      height = vim.api.nvim_win_get_height(qf_win),
+      wrap = vim.wo[qf_win].wrap,
+      winbar = vim.wo[qf_win].winbar,
+    }
+  end)()]=])
+  eq(info.height, 10)
+  eq(info.wrap, true)
+  eq(info.winbar, "")
+end
+
 T["empty turn preserves highlights from a committed hunk"] = function()
   local dir = vim.fn.tempname()
   vim.fn.mkdir(dir, "p")

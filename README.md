@@ -25,10 +25,10 @@ vim.g.opencode_opts = {
     enabled = true,
     open = "first",
     highlight = true,
-    height = "fit",
-    border = true,
+    height = false,
+    border = false,
     close_entry = false,
-    keymap_hint = true,
+    keymap_hint = false,
   },
 }
 
@@ -149,9 +149,9 @@ Jumping to a hunk previews and highlights it in the buffer (added lines green, d
 vim.g.opencode_opts = {
   quickfix = {
     highlight = true, -- preview and highlight hunks
-    height = "fit", -- fit the list up to 10 entries, or set a fixed integer height
-    border = true, -- bordered title bar with the turn time
-    keymap_hint = true, -- show the detected quickfix toggle mapping in the border
+    height = false, -- false = Neovim default, "fit" = fit list up to 10 entries, or fixed integer
+    border = false, -- bordered title bar with the turn time
+    keymap_hint = false, -- show the detected quickfix toggle mapping in the border
     close_entry = false, -- append a final entry that closes the quickfix window
   },
 }
